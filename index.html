@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Copyright 2027 Sunday Protocol Games -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>H.E.L.P.: A Humans &amp; Tax Evasion Adventure</title>
+    <meta
+      name="description"
+      content="A very serious man has come to storm the gates of Hell, and you're the receptionist."
+    />
+    <link rel="icon" href="content/art/icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <!-- tools/build.js adds a preload for every module here. -->
+    <script type="module" src="src/page.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>H.E.L.P. <small>A Humans &amp; Tax Evasion Adventure</small></h1>
+        <button type="button" id="open-menu">Menu</button>
+      </header>
+
+      <div class="view">
+        <div
+          class="face"
+          id="face"
+          tabindex="-1"
+          role="application"
+          aria-label="The lobby. Press L for what is around you."
+        >
+          <canvas
+            id="screen"
+            role="img"
+            aria-label="The lobby of Hell, seen through the eyes of the demon at the front desk. The visitor log says what is in it."
+          ></canvas>
+        </div>
+
+        <section id="menu" aria-labelledby="menu-title" hidden></section>
+      </div>
+
+      <section id="log" aria-label="Visitor log">
+        <ol role="log" tabindex="0" aria-label="Visitor log"></ol>
+      </section>
+
+      <div class="panel">
+        <div id="stick" aria-hidden="true"><b>◀</b><b>▶</b><i id="knob"></i></div>
+        <div class="buttons">
+          <button type="button" id="second">Next tool</button>
+          <button type="button" id="fire">Clipboard</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

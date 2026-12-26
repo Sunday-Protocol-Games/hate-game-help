@@ -1,0 +1,205 @@
+// Copyright 2027 Sunday Protocol Games
+// SPDX-License-Identifier: Apache-2.0
+
+import { pointer } from '../../content/art/pointer.js';
+import { endings, how, pages, refusals, startOver, sticker } from '../../content/menu.js';
+import { drawing, letter } from './lettering.js';
+
+const LOGO = new URL('../../content/art/logo.png', import.meta.url).href;
+const SWITCHES = ['interference', 'runs', 'helpful', 'harmless', 'log', 'sound', 'music', 'bloody'];
+
+/**
+ * The menu, which stands in front of the game while it waits. `hooks` are what it can ask for:
+ * `begin(busy)`, `back(byMouse)`, `change(name, isOn)` and `blip(name)`.
+ *
+ * Every item is a button, so a mouse, a thumb, Tab and a screen reader all work as they do anywhere.
+ * The arrows and the hand are for everybody who remembers menus like this one.
+ */
+export class Menu {
+  #element;
+  #hooks;
+  #page = null;
+  #hand = drawing(44, 24, pointer, 1);
+  #settings = { sound: true, music: true };
+  #refused = 0;
+  #under = 'main'; // where a page goes back to
+  isGoing = false; // whether there's a morning to go back to
+
+  constructor(element, hooks) {
+    this.#element = element;
+    this.#hooks = hooks;
+    this.#hand.className = 'hand';
+    element.addEventListener('keydown', (event) => this.#hear(event));
+    // A mouse only has to pass over an item, as the arrows do.
+    element.addEventListener('pointermove', ({ target, pointerType }) => {
+      const item = target.closest('.item');
+      if (item && pointerType === 'mouse' && item !== document.activeElement) item.focus();
+    });
+    element.addEventListener('focusin', ({ target }) => this.#pointAt(target));
+  }
+
+  get isOpen() {
+    return !this.#element.hidden;
+  }
+
+  close() {
+    this.#element.hidden = true;
+  }
+
+  /** `result` is only for the page at the end: see `showEnd`. */
+  open(page = 'main', { on, result } = {}) {
+    if (page === 'main' || page === 'end') this.#under = page;
+    this.#page = page;
+    const element = this.#element;
+    element.hidden = false;
+    element.dataset.page = page;
+    element.replaceChildren(...this.#heading(page, result), ...this.#body(page, result));
+    const items = this.#items();
+    (items.find(({ dataset }) => dataset.does === on) ?? items[0]).focus({ preventScroll: true });
+    element.scrollTop = 0;
+  }
+
+  showEnd({ isOnBreak, rows }) {
+    this.isGoing = false;
+    this.#lastResult = { ending: endings[isOnBreak ? 'onBreak' : 'done'], rows };
+    this.open('end');
+  }
+  #lastResult = null;
+
+  #items() {
+    return [...this.#element.querySelectorAll('.item')];
+  }
+
+  #heading(page) {
+    const title = make('h2', { id: 'menu-title' });
+    if (page === 'main') {
+      title.append(
+        make('img', { className: 'logo', src: LOGO, alt: 'H.E.L.P.', width: 336, height: 184 }),
+      );
+      return [
+        title,
+        make('p', { className: 'full', textContent: 'Hell’s Entrance and Lobby Personnel' }),
+      ];
+    }
+    letter(title, page === 'end' ? this.#lastResult.ending[0] : pages[page].title, 'brass');
+    return [title];
+  }
+
+  #body(page) {
+    const list = make('ul');
+    const wanted = (pages[page].items ?? []).filter(([does]) => does !== 'back' || this.isGoing);
+    for (const [does, says, hint] of wanted)
+      list.append(this.#item(does, does === 'begin' && this.isGoing ? startOver : says, hint));
+    if (page !== 'main' && page !== 'end') list.append(this.#item('up', 'Back', ''));
+    this.#hint = make('p', { className: 'hint', id: 'menu-hint' });
+    this.#hint.setAttribute('role', 'status');
+    const before =
+      { how: () => [listOfKeys()], end: () => tally(this.#lastResult) }[page]?.() ?? [];
+    return [...before, list, this.#hint];
+  }
+  #hint = null;
+
+  #item(does, says, hint) {
+    const row = make('li');
+    const button = make('button', { type: 'button', className: 'item' });
+    const name = make('span', { className: 'name' });
+    button.dataset.does = does;
+    button.dataset.hint = hint;
+    letter(name, says, does === 'bloody' ? 'blood' : 'fire');
+    button.append(name);
+    if (does === 'bloody') {
+      button.classList.add('sticker');
+      name.append(make('small', { textContent: sticker }));
+    }
+    if (SWITCHES.includes(does)) {
+      button.setAttribute('role', 'switch');
+      button.append(make('span', { className: 'value' }));
+      this.#show(button);
+    }
+    button.addEventListener('click', (event) => this.#do(does, button, event.detail > 0));
+    row.append(button);
+    return row;
+  }
+
+  /** A switch says ON or OFF to the eye, and is checked or not to a screen reader. */
+  #show(button) {
+    const isOn = Boolean(this.#settings[button.dataset.does]);
+    button.setAttribute('aria-checked', String(isOn));
+    const value = button.querySelector('.value');
+    value.setAttribute('aria-hidden', 'true');
+    letter(
+      value,
+      isOn ? 'On' : 'Off',
+      button.dataset.does === 'bloody' ? 'blood' : isOn ? 'brass' : 'fire',
+    );
+  }
+
+  #pointAt(item) {
+    if (!item.classList.contains('item')) return;
+    item.prepend(this.#hand);
+    this.#hint.textContent = item.dataset.hint;
+    this.#hooks.blip('move');
+  }
+
+  #do(does, button, byMouse) {
+    this.#hooks.blip('choose');
+    if (SWITCHES.includes(does)) {
+      this.#settings[does] = !this.#settings[does];
+      this.#show(button);
+      this.#hooks.change(does, this.#settings[does]);
+    } else if (does === 'begin') this.open('busy');
+    else if (does === 'options' || does === 'how') this.open(does);
+    else if (does === 'up') this.#goUp();
+    else if (does === 'home') this.#hint.textContent = refusals[this.#refused++ % refusals.length];
+    else if (does === 'back') this.#hooks.back(byMouse);
+    else this.#hooks.begin(does, byMouse);
+  }
+
+  #goUp() {
+    if (this.#page !== this.#under) {
+      const from = this.#page === 'busy' ? 'begin' : this.#page;
+      this.open(this.#under, { on: from });
+    } else if (this.isGoing) this.#hooks.back(false);
+  }
+
+  #hear(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const items = this.#items();
+    const at = items.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1, KeyS: 1, KeyW: -1 }[event.code];
+    const button = items[at];
+    if (step) items[(at + step + items.length) % items.length].focus();
+    else if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+      if (button?.getAttribute('role') !== 'switch') return;
+      const wants = event.code === 'ArrowRight';
+      if ((button.getAttribute('aria-checked') === 'true') !== wants) button.click();
+    } else if (event.code === 'Escape' || event.code === 'Backspace') {
+      if (!event.repeat) this.#goUp();
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}
+
+function listOfKeys() {
+  const list = make('dl', { className: 'keys' });
+  const isThumbs = matchMedia('(pointer: coarse)').matches;
+  for (const [key, does] of how[isThumbs ? 'thumbs' : 'keys'])
+    list.append(make('dt', { textContent: key }), make('dd', { textContent: does }));
+  return list;
+}
+
+function tally({ ending, rows }) {
+  const list = make('dl', { className: 'tally' });
+  for (const [name, value] of rows) {
+    const [term, detail] = [make('dt'), make('dd')];
+    letter(term, name);
+    letter(detail, String(value), 'brass');
+    list.append(term, detail);
+  }
+  return [make('p', { className: 'full', textContent: ending[1] }), list];
+}
+
+function make(tag, properties = {}) {
+  return Object.assign(document.createElement(tag), properties);
+}

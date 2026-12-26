@@ -1,0 +1,700 @@
+/* Copyright 2027 Sunday Protocol Games */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The game's own letters: tools/font.py makes this out of src/picture/letters.js. */
+@font-face {
+  font-family: 'Front Desk';
+  src: url('content/fonts/desk.woff2') format('woff2');
+  font-display: block;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  height: 100%;
+  background: #0a0610;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #0a0610;
+  color: #f6e9e2;
+  font:
+    20px/1.3 'Front Desk',
+    monospace;
+  font-synthesis: none;
+}
+
+button {
+  min-height: 2.75rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:focus-visible {
+  outline: 3px solid #ffd0a8;
+  outline-offset: 3px;
+}
+
+/* The cabinet: a sign, the screen, the controls, and the small print. */
+
+main {
+  height: 100%;
+  max-width: 70rem;
+  margin: auto;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+  background: linear-gradient(#17101f, #0a0610);
+  box-shadow:
+    0 0 0 2px #000,
+    0 0 70px #000;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem clamp(0.7rem, 2vw, 1.6rem);
+  background: #0a0610;
+  color: #ffcf7a;
+}
+
+h1 {
+  margin: 0 auto 0 0;
+  font-size: clamp(1.25rem, 1rem + 1.6vw, 2.2rem);
+  line-height: 1.05;
+}
+
+h1 small {
+  display: block;
+  font-size: 0.85rem;
+}
+
+header button {
+  padding: 0.2rem 0.8rem;
+  border: 2px solid #a87632;
+  border-radius: 0.4rem;
+  background: none;
+  touch-action: manipulation;
+}
+
+header :focus-visible {
+  outline-color: #fff3d8;
+}
+
+/* The screen keeps the shape of the picture, and is as large as fits. */
+
+.view {
+  position: relative;
+  container-type: size;
+  background: #0a0610;
+}
+
+#screen {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh * 1.7778);
+  aspect-ratio: 16 / 9;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+
+/* The controls. Their sizes are set by a thumb. */
+
+.panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.8rem clamp(0.8rem, 3vw, 2rem);
+  border-top: 3px solid #0009;
+  background: linear-gradient(#2b2036, #17101f);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stick {
+  position: relative;
+  width: min(100%, 11rem);
+  height: 8.4rem;
+  border: 2px solid #6d625e;
+  border-radius: 1.2rem;
+  background: #0f0b0a;
+  cursor: grab;
+  touch-action: none;
+}
+
+#stick b {
+  position: absolute;
+  top: 50%;
+  left: 0.4rem;
+  translate: 0 -50%;
+  color: #8b8480;
+  font-size: 1.1rem;
+}
+
+#stick b + b {
+  left: auto;
+  right: 0.4rem;
+}
+
+#stick::after {
+  content: '▼';
+  position: absolute;
+  inset: auto 0 0.3rem;
+  color: #8b8480;
+  text-align: center;
+}
+
+#stick::before {
+  content: '▲';
+  position: absolute;
+  inset: 0.3rem 0 auto;
+  color: #8b8480;
+  text-align: center;
+}
+
+#knob {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a6a, #c8301f 60%, #7c1710);
+  box-shadow: 0 5px 0 #0008;
+  pointer-events: none;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.buttons button {
+  padding: 0;
+  font-size: 0.88rem;
+  border: 0;
+  border-radius: 50%;
+  color: #1a0606;
+}
+
+#fire {
+  width: 6rem;
+  height: 6rem;
+  background: radial-gradient(circle at 38% 30%, #ff8a6a, #ff5a36 55%, #b5351a);
+  box-shadow: 0 6px 0 #5e1a10;
+}
+
+#second {
+  width: 4.8rem;
+  height: 4.8rem;
+  background: radial-gradient(circle at 38% 30%, #ffe9a8, #e8b83a 55%, #a87c18);
+  box-shadow: 0 6px 0 #6b4d0c;
+}
+
+.buttons button:active {
+  translate: 0 4px;
+  box-shadow: 0 2px 0 #5e1a10;
+}
+
+/* With a mouse, there are keys as well, so the controls can be smaller. */
+
+@media (hover: hover) and (pointer: fine) {
+  .panel {
+    padding-block: 0.5rem;
+  }
+
+  #stick {
+    height: 5.4rem;
+  }
+
+  #knob {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  #fire {
+    width: 5rem;
+    height: 5rem;
+  }
+
+  #second {
+    width: 4.4rem;
+    height: 4.4rem;
+  }
+}
+
+@media (max-width: 34em) {
+  header {
+    gap: 0.3rem;
+  }
+
+  header button {
+    flex: none;
+    padding-inline: 0.45rem;
+    font-size: 0.85rem;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+  }
+
+  h1 small {
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 23em) {
+  .panel {
+    gap: 0.6rem;
+    padding-inline: 0.6rem;
+  }
+
+  .buttons {
+    gap: 0.5rem;
+  }
+
+  #stick {
+    height: 7rem;
+  }
+
+  #knob {
+    width: 2.8rem;
+    height: 2.8rem;
+  }
+
+  #fire {
+    width: 5.2rem;
+    height: 5.2rem;
+  }
+
+  #second {
+    width: 4rem;
+    height: 4rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* A phone on its side: the stick to the left of the screen, and the buttons to the right. */
+
+@media (orientation: landscape) and (max-height: 34em) {
+  main {
+    max-width: none;
+    grid-template: auto minmax(0, 1fr) / 9rem minmax(0, 1fr) 7.4rem;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    padding-block: 0.1rem;
+  }
+
+  header button {
+    min-height: 2.2rem;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+  }
+
+  .panel {
+    display: contents;
+  }
+
+  .view {
+    grid-area: 2 / 2;
+  }
+
+  #stick {
+    grid-area: 2 / 1;
+    align-self: center;
+    width: 8.2rem;
+    margin: auto;
+  }
+
+  .buttons {
+    grid-area: 2 / 3;
+    flex-direction: column-reverse;
+    margin: auto;
+  }
+}
+
+/* A computer: the screen has the whole height, and the controls stand beside it. */
+
+@media (min-width: 62em) and (min-height: 34.01em) and (min-aspect-ratio: 13/10) {
+  main {
+    max-width: none;
+    grid-template:
+      auto minmax(0, 1fr) auto / minmax(10rem, 1fr) min(100vw - 20rem, (100dvh - 4rem) * 1.7778)
+      minmax(10rem, 1fr);
+  }
+
+  header {
+    grid-column: 1 / -1;
+  }
+
+  .panel {
+    display: contents;
+  }
+
+  .view {
+    grid-area: 2 / 2;
+    background: none;
+    box-shadow: none;
+  }
+
+  #stick {
+    grid-area: 2 / 1;
+    place-self: end center;
+    width: 8.2rem;
+    height: 7rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .buttons {
+    grid-area: 2 / 3;
+    place-self: end center;
+    flex-direction: column-reverse;
+    margin-bottom: 1.5rem;
+  }
+
+  main:fullscreen {
+    grid-template-columns:
+      minmax(9rem, 1fr) min(100vw - 18rem, (100dvh - 3.6rem) * 1.7778)
+      minmax(9rem, 1fr);
+  }
+}
+
+/* What stands in front of the screen: the title, and the end. */
+
+.face {
+  position: absolute;
+  inset: 0;
+}
+
+.face:focus {
+  outline: none;
+}
+
+.face:focus-visible #screen {
+  outline: 2px solid #a87632;
+  outline-offset: -2px;
+}
+
+/*
+ * The menu fills the view, over the picture. `--unit` is what everything in it is measured in, and
+ * follows the size of the view, as letters on a screen did.
+ */
+
+#menu {
+  --unit: clamp(0.5rem, min(1.55cqw, 2.3cqh), 1.5rem);
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--unit) * 1.2) calc(var(--unit) * 1.5);
+  background: radial-gradient(ellipse at 50% 45%, #0a0610b8, #0a0610ee);
+  text-align: center;
+}
+
+#menu[hidden] {
+  display: none;
+}
+
+#menu > :first-child {
+  margin-top: auto;
+}
+
+#menu > :last-child {
+  margin-bottom: auto;
+}
+
+#menu canvas {
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#menu h2 {
+  position: relative;
+  flex: none;
+  margin: 0;
+  line-height: 1;
+}
+
+#menu h2 canvas {
+  height: calc(var(--unit) * 3.6);
+  margin: 0 calc(var(--unit) * 0.5);
+}
+
+#menu .logo {
+  display: block;
+  height: auto;
+  margin: auto;
+  width: min(calc(var(--unit) * 32), 100%, 62cqh);
+  image-rendering: pixelated;
+}
+
+#menu p {
+  flex: none;
+  max-width: 60rem;
+  margin: calc(var(--unit) * 0.5) 0 0;
+  color: #f0d9b0;
+  font-size: max(1rem, var(--unit) * 1.2);
+  text-shadow: 0 0.1em 0 #000;
+}
+
+#menu ul {
+  flex: none;
+  margin: calc(var(--unit) * 0.8) 0 0;
+  padding: 0 0 0 calc(var(--unit) * 5);
+  list-style: none;
+}
+
+#menu .item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--unit) * 2);
+  width: 100%;
+  min-height: max(1.9rem, var(--unit) * 3.1);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+#menu .item canvas,
+#menu dl canvas {
+  height: calc(var(--unit) * 2.5);
+  margin-right: calc(var(--unit) * 0.55);
+}
+
+#menu .item .name,
+#menu .item .value {
+  position: relative;
+  filter: brightness(0.82);
+}
+
+#menu .item:focus .name,
+#menu .item:focus .value {
+  filter: brightness(1.3);
+}
+
+/* The hand is what shows where you are. Where colors are taken away, so is it, and a line is drawn. */
+#menu .item:focus {
+  outline: 2px solid transparent;
+}
+
+#menu .item .hand {
+  position: absolute;
+  right: 100%;
+  height: calc(var(--unit) * 2.5);
+  margin-right: calc(var(--unit) * 0.8);
+  animation: point 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes point {
+  to {
+    translate: calc(var(--unit) * 0.5) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #menu .item .hand {
+    animation: none;
+  }
+}
+
+/* It's what brought you here. */
+main:has(#menu:not([hidden])) #open-menu {
+  visibility: hidden;
+}
+
+@container (max-width: 30em) {
+  #menu .item {
+    gap: 0.4rem;
+  }
+
+  #menu ul {
+    padding-left: 2.3rem;
+  }
+}
+
+#menu .hint {
+  min-height: 2.9em;
+}
+
+/* This one isn't ours. */
+
+#menu .sticker {
+  margin: calc(var(--unit) * 0.6) 0;
+  padding: calc(var(--unit) * 0.3) calc(var(--unit) * 0.8);
+  rotate: -1.6deg;
+  border: 2px solid #fffdf2;
+  border-radius: calc(var(--unit) * 0.5);
+  background: linear-gradient(100deg, #ffe27a, #fff6cf 45%, #ffd23c);
+  color: #4a2f00;
+  box-shadow: 0 3px 8px #000a;
+}
+
+#menu .item .value {
+  flex: none;
+}
+
+#menu .sticker .name,
+#menu .sticker .value {
+  filter: none;
+}
+
+#menu .sticker small {
+  display: block;
+  font-size: max(0.9rem, var(--unit) * 0.95);
+}
+
+#menu dl {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(var(--unit) * 0.35) calc(var(--unit) * 2);
+  align-items: center;
+  margin: calc(var(--unit) * 0.8) 0 0;
+  text-align: left;
+}
+
+#menu dt,
+#menu dd {
+  position: relative;
+  margin: 0;
+}
+
+#menu .tally dd {
+  text-align: right;
+}
+
+#menu .keys {
+  color: #f6e9e2;
+  font-size: max(1rem, var(--unit) * 1.2);
+  text-shadow: 0 0.1em 0 #000;
+}
+
+#menu .keys dt {
+  color: #ffcf7a;
+}
+
+/* The visitor log is always there for a screen reader, and shown to whoever asks for it. */
+
+#log {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#log.shown {
+  position: static;
+  width: auto;
+  height: 7.5rem;
+  clip-path: none;
+}
+
+#log ol {
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+  padding: 0.5rem 1rem;
+  background: #fbf5e2;
+  color: #33281a;
+  font-size: 1rem;
+  list-style: none;
+}
+
+#log li + li {
+  margin-top: 0.25rem;
+}
+
+@media (orientation: landscape) and (max-height: 34em) {
+  #log.shown {
+    grid-area: 3 / 1 / auto / -1;
+    height: 4.5rem;
+  }
+}
+
+@media (min-width: 62em) and (min-height: 34.01em) and (min-aspect-ratio: 13/10) {
+  #log.shown {
+    grid-area: 2 / 1;
+    height: auto;
+    margin: 0.8rem 0.8rem 10rem;
+  }
+}
+
+/* With a mouse and a keyboard, the picture has the whole page, and the name is on the menu. */
+
+@media (hover: hover) and (pointer: fine) {
+  main {
+    max-width: none;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  header {
+    position: absolute;
+    z-index: 1;
+    top: 0.4rem;
+    right: 0.4rem;
+    padding: 0;
+    background: none;
+  }
+
+  header button {
+    min-height: 2rem;
+    background: #0a0610cc;
+  }
+
+  h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .panel {
+    display: none;
+  }
+
+  .view {
+    grid-area: 1 / 1;
+  }
+
+  #log.shown {
+    grid-area: 2 / 1;
+    height: 6.5rem;
+    margin: 0;
+  }
+}

@@ -1,0 +1,338 @@
+// Copyright 2027 Sunday Protocol Games
+// SPDX-License-Identifier: Apache-2.0
+
+import { hands } from '../../content/art/hands.js';
+import { helper, parts, person, pillar } from '../../content/art/people.js';
+import { things } from '../../content/art/things.js';
+import { ceilings, floors, sign, walls } from '../../content/art/walls.js';
+import { KIND_LIST } from '../mess/index.js';
+import { angleBetween } from '../game/player.js';
+import { Caster, VIEW_HEIGHT } from './caster.js';
+import { Lighting } from './lighting.js';
+import { ink, WIDTH, withGlow } from './pen.js';
+import { createAlbum, toSquares } from './squares.js';
+
+const SIGN_SQUARES = 60; // to a meter
+const FINER = 2; // squares in the building for each one that its artist thinks in
+const STRIDE = 0.7;
+const BOB = 6;
+const HAND = 1.55;
+const PILLAR_FOR = 2.2;
+const SIZES = {
+  coffee: 0.5,
+  labels: 0.45,
+  printer: 0.7,
+  fern: 1.5,
+  cooler: 1.5,
+  brazier: 1.9,
+  lamp: 0.6,
+};
+const BADGE_SPOTS = 14;
+const BADGE = { paper: ink('#fffdf2'), top: ink('#3f76c4'), ink: ink('#2a2430') };
+const TOO_NEAR = 0.8; // meters; whoever is nearer than this would be the whole picture
+
+const textures = createAlbum((name) => {
+  const [kind, which] = name.split(':');
+  if (which === 'sky') return toSquares(256, 128, ceilings.sky, { seed: 7, scale: 2 });
+  if (kind !== 'wall') {
+    const draw = { floor: floors, ceiling: ceilings }[kind][which];
+    return withGlow(toSquares(64, 64, draw, { seed: 5, scale: FINER }));
+  }
+  const wall = withGlow(toSquares(64, 128, walls[which], { seed: 3, scale: FINER }));
+  // One door, however wide the doorway is; and plain stone above whatever is at eye level.
+  return {
+    ...wall,
+    fits: which === 'door',
+    above: which === 'hall' ? textures('wall:basalt') : null,
+  };
+});
+
+/** Light from one side and from below, as in a place that's lit by a lake. */
+function inFirelight(draw, width = 64, height = 64) {
+  return (art) => {
+    draw(art);
+    const { canvas } = art;
+    canvas.save();
+    canvas.globalCompositeOperation = 'source-atop';
+    const across = canvas.createLinearGradient(width * 0.2, 0, width * 0.8, 0);
+    across.addColorStop(0, '#0c041cb8');
+    across.addColorStop(0.45, '#0c041c30');
+    across.addColorStop(0.72, '#ffb06000');
+    across.addColorStop(1, '#ffb05a60');
+    canvas.fillStyle = across;
+    canvas.fillRect(0, 0, width, height);
+    const down = canvas.createLinearGradient(0, 0, 0, height);
+    down.addColorStop(0, '#ffe8c01c');
+    down.addColorStop(0.5, '#00000000');
+    down.addColorStop(1, '#0a021666');
+    canvas.fillStyle = down;
+    canvas.fillRect(0, 0, width, height);
+    canvas.restore();
+  };
+}
+
+const people = createAlbum((name) => {
+  const [kind, pose, wrong] = name.split(':');
+  const draw = (art) => person(art, kind, pose, Boolean(wrong));
+  return toSquares(64, 64, inFirelight(draw), { scale: kind === 'dale' ? 3 : 2.4 });
+});
+const pieces = createAlbum((name) => {
+  const [part, kind] = name.split(':');
+  return toSquares(
+    64,
+    64,
+    inFirelight((art) => parts[part](art, kind)),
+    { scale: 1.6 },
+  );
+});
+const standing = createAlbum((name) =>
+  withGlow(toSquares(64, 64, inFirelight(things[name]), { scale: 1.6 })),
+);
+const held = createAlbum((name) => {
+  const [tool, used] = name.split(':');
+  return toSquares(
+    120,
+    96,
+    inFirelight((art) => hands[tool](art, Boolean(used)), 120, 96),
+    { scale: HAND },
+  );
+});
+const light = createAlbum((name) =>
+  name === 'pillar'
+    ? toSquares(32, 64, pillar, { scale: 2 })
+    : toSquares(64, 64, helper, { scale: 2 }),
+);
+const bits = KIND_LIST.map((bit) => ({ ...bit, inks: bit.colors.map(ink) }));
+
+/** What the demon sees. */
+export class View {
+  #looks = new WeakMap();
+
+  constructor(pen) {
+    this.pen = pen;
+    this.caster = new Caster(pen.memory);
+  }
+
+  draw(game, mess, { calm }) {
+    const { player, plan, time } = game;
+    const eye = { x: player.x, y: player.y, z: player.eye, angle: player.angle, room: player.room };
+    this.#light(game, mess);
+    this.#hangSigns(plan);
+    this.caster.draw(plan, eye, {
+      lighting: this.lighting,
+      textures: (room) => this.#lookOf(room),
+      slide: calm ? 0 : time * 7,
+    });
+    this.#drawEverybody(game, mess, eye);
+    this.#drawMess(game, mess, eye);
+    this.#drawPillars(mess, time, eye, calm);
+    this.#drawHand(player, calm);
+  }
+
+  /** Heaven's help lights the whole hall, and so does whatever Dale fires. */
+  #light({ plan, level, lamps, shots, time }, mess) {
+    if (this.lighting?.plan !== plan) {
+      this.lighting = new Lighting(plan, level.lights);
+      this.hole = plan.room('the hole in the wall');
+      this.wasOpen = false;
+    }
+    if (!this.wasOpen && this.hole.ceiling === this.hole.opensTo) {
+      this.wasOpen = true;
+      this.lighting.survey();
+    }
+    const pillars = mess.pillars
+      .map(({ x, y, at }) => ({
+        x,
+        y,
+        reach: 7,
+        color: [1, 0.85, 0.5],
+        power: glowOf(time - at) * 1.3,
+      }))
+      .filter(({ power }) => power > 0);
+    const flying = shots.map(({ x, y }) => ({
+      x,
+      y,
+      reach: 1.8,
+      color: [1, 0.75, 0.45],
+      power: 0.6,
+    }));
+    this.lighting.update(lamps, [...pillars, ...flying]);
+  }
+
+  #hangSigns({ lines }) {
+    for (const { sign: one } of lines) {
+      if (!one || one.picture) continue;
+      const wide = Math.round(
+        Math.hypot(one.to[0] - one.from[0], one.to[1] - one.from[1]) * SIGN_SQUARES,
+      );
+      const tall = Math.round((one.heights[1] - one.heights[0]) * SIGN_SQUARES);
+      one.picture = toSquares(wide, tall, (art) => sign(art, one.lines, wide, tall));
+    }
+  }
+
+  #lookOf(room) {
+    if (!this.#looks.has(room)) {
+      const { wall, floor, ceiling, upper, riser } = room.look;
+      this.#looks.set(room, {
+        wall: wall === 'sky' ? textures('ceiling:sky') : textures(`wall:${wall}`),
+        floor: textures(`floor:${floor}`),
+        ceiling: textures(`ceiling:${ceiling}`),
+        upper: upper && textures(`wall:${upper}`),
+        riser: textures(`wall:${riser}`),
+        sky: textures('ceiling:sky'),
+        flows: floor === 'fire',
+      });
+    }
+    return this.#looks.get(room);
+  }
+
+  #drawEverybody(game, mess, eye) {
+    const { level, plan, things: left, shots, workers, remains, lamps, time } = game;
+    const all = [];
+    const add = (one) => all.push({ z: plan.roomAt(one.x, one.y)?.floor ?? 0, ...one });
+    for (const { kind, lamp, ...at } of level.furniture)
+      if (!lamp || lamps[lamp] > 0.5) add({ ...at, picture: standing(kind), size: SIZES[kind] });
+      else add({ ...at, picture: standing(kind), size: SIZES[kind], bright: 90 });
+    for (const seat of level.seats)
+      if (!workers.some(({ mood, x, y }) => mood === 'seated' && x === seat.x && y === seat.y))
+        add({ ...seat, picture: standing('chair'), size: 1.5 });
+    for (const { x, y, z, kind } of left)
+      add({ x, y, z, picture: standing(kind), size: SIZES[kind] });
+    for (const { x, y, z, kind } of shots)
+      add({
+        x,
+        y,
+        z: z - 0.2,
+        picture: standing(kind),
+        size: kind === 'nail' ? 0.34 : 0.5,
+        bright: 256,
+      });
+    for (const { x, y, z, kind, size, isScattered } of remains)
+      if (!isScattered) add({ x, y, z, size, picture: people(`${kind}:down`) });
+    for (const worker of workers) {
+      const isRemains = worker.remains && worker.mood === 'down';
+      if (!worker.isApart && !isRemains) add(this.#person(worker, eye, time));
+    }
+    for (const { x, y, z, part, about, turn } of mess.parts)
+      add({
+        x,
+        y,
+        z: z - about.size * 0.35,
+        picture: pieces(`${part}:${about.kind}`),
+        size: about.size * 0.8,
+        turn,
+      });
+
+    const far = ({ x, y }) => (x - eye.x) ** 2 + (y - eye.y) ** 2;
+    all.sort((a, b) => far(b) - far(a));
+    for (const one of all) {
+      if (far(one) < TOO_NEAR ** 2) continue;
+      this.caster.drawStanding(eye, one);
+      if (one.badges) this.#drawBadges(eye, one);
+    }
+  }
+
+  #person(worker, eye, time) {
+    const { x, y, z, kind, mood, size, walked, isWrong } = worker;
+    const toEye = Math.atan2(eye.y - y, eye.x - x);
+    const isAway = Math.abs(angleBetween(worker.angle, toEye)) > 1.75;
+    const foot = Math.floor(walked / STRIDE) % 2 ? 'left' : 'right';
+    let pose =
+      {
+        waiting: 'stand',
+        looking: 'stand',
+        windup: 'reach',
+        flinching: 'flinch',
+        down: 'down',
+        seated: 'sit',
+        fixing: 'reach',
+      }[mood] ?? foot;
+    if (mood === 'blind') pose = Math.floor(time * 2) % 2 ? 'flinch' : foot;
+    if (isAway && !['down', 'seated'].includes(mood))
+      pose = pose === 'left' ? 'backLeft' : pose === 'right' ? 'backRight' : 'back';
+    return {
+      x,
+      y,
+      z,
+      size,
+      picture: people(`${kind}:${pose}${isWrong ? ':wrong' : ''}`),
+      badges: mood === 'down' ? 0 : worker.badges,
+      isAway,
+    };
+  }
+
+  /** The badges that are stuck on somebody. The first is on his chest, and the rest are wherever. */
+  #drawBadges(eye, { x, y, z, size, badges }) {
+    const { caster, pen } = this;
+    for (let badge = 0; badge < Math.min(badges, BADGE_SPOTS); badge++) {
+      const up = badge ? 0.34 + ((badge * 37) % 53) / 100 : 0.55;
+      const beside = badge ? (((badge * 53) % 40) / 100 - 0.2) * size * 0.8 : 0.1;
+      const at = caster.place(eye, x, y, z + size * up);
+      if (!at) return;
+      const wide = Math.max(2, 0.26 * at.scale);
+      const tall = Math.max(2, 0.17 * at.scale);
+      const left = Math.round(at.x + beside * at.scale - wide / 2);
+      const top = Math.round(at.y - tall / 2);
+      for (let row = Math.max(0, top); row < Math.min(VIEW_HEIGHT, top + tall); row++) {
+        const down = (row - top) / tall;
+        for (let column = Math.max(0, left); column < Math.min(WIDTH, left + wide); column++) {
+          const square = row * WIDTH + column;
+          if (at.far - 0.3 > caster.depths[square]) continue;
+          const over = (column - left) / wide;
+          const isInk =
+            down > 0.55 && down < 0.8 && over > 0.15 && over < 0.85 && Math.floor(over * 11) % 3;
+          pen.memory[square] = down < 0.36 ? BADGE.top : isInk ? BADGE.ink : BADGE.paper;
+        }
+      }
+    }
+  }
+
+  #drawMess(game, mess, eye) {
+    mess.forEach((at, kind, isLying, drips) => {
+      const bit = bits[kind];
+      const [x, y, z] = [mess.x[at], mess.y[at], mess.z[at]];
+      const flaps = bit.flies ? 0.6 + 0.4 * Math.sin(game.time * 14 + mess.phase[at]) : 1;
+      const size = bit.size * (isLying ? bit.lies : drips ? 1.4 : flaps);
+      this.caster.drawBit(eye, x, y, z + 0.01, size, bit.inks[mess.color[at]], isLying, drips);
+    });
+  }
+
+  /** It fades in and out once, slowly, and never flashes. */
+  #drawPillars(mess, time, eye, calm) {
+    for (const { x, y, z, at } of mess.pillars) {
+      const glow = glowOf(time - at) * 0.9;
+      if (glow <= 0) continue;
+      const wave = calm ? 0 : Math.sin((time - at) * 4) * 0.06;
+      this.caster.drawStanding(eye, { x, y, z, size: 9, picture: light('pillar'), glow });
+      this.caster.drawStanding(eye, {
+        x,
+        y,
+        z: z + 2.2 + wave,
+        size: 1.5,
+        picture: light('helper'),
+        bright: 256,
+      });
+    }
+  }
+
+  #drawHand(player, calm) {
+    const picture = held(player.used < 0.14 ? `${player.tool}:used` : player.tool);
+    const swing = calm ? 0 : BOB;
+    const x = WIDTH / 2 - picture.width / 2 + 62 + Math.sin(player.walked * 2) * swing;
+    const y = VIEW_HEIGHT - picture.height + 14 + Math.abs(Math.cos(player.walked * 2)) * swing;
+    this.pen.picture(picture, x, y);
+  }
+
+  /** A small cross, which turns gold when somebody is in it. */
+  drawAim(isOnSomebody) {
+    const { memory } = this.pen;
+    const middle = (VIEW_HEIGHT / 2) * WIDTH + WIDTH / 2;
+    const color = ink(isOnSomebody ? '#ffd23c' : '#fff3d8');
+    for (const off of isOnSomebody ? [3, 4, 5, 6] : [3, 4])
+      for (const at of [-off, off, -off * WIDTH, off * WIDTH]) memory[middle + at] = color;
+  }
+}
+
+function glowOf(age) {
+  return age > PILLAR_FOR ? 0 : Math.sin((age / PILLAR_FOR) * Math.PI);
+}
