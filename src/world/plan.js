@@ -38,6 +38,21 @@ export class Plan {
     }));
     for (const room of this.rooms) if (this.#beginsShut(room)) room.ceiling = room.floor;
     this.#join();
+    this.extent = this.#measure();
+  }
+
+  /** The part of the map that anybody can get to, in meters. The view out of a window goes on for ever. */
+  #measure() {
+    const inside = this.level.rooms.filter(({ look }) => look?.wall !== 'sky');
+    const xs = inside.flatMap(({ corners }) => corners.map(([x]) => x));
+    const ys = inside.flatMap(({ corners }) => corners.map(([, y]) => y));
+    const [left, top] = [Math.floor(Math.min(...xs)) - 2, Math.floor(Math.min(...ys)) - 1];
+    return {
+      left,
+      top,
+      wide: Math.ceil(Math.max(...xs)) + 2 - left,
+      tall: Math.ceil(Math.max(...ys)) + 2 - top,
+    };
   }
 
   #beginsShut({ kind }) {

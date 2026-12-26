@@ -138,3 +138,21 @@ test('whoever runs gets farther, and still not through a wall', () => {
     assert.ok(game.plan.roomAt(game.player.x, game.player.y), 'he is somewhere in the building');
   }
 });
+
+test('Dale never stands still where a clipboard can’t reach him', () => {
+  const game = new Game(level, { seed: 4 });
+  let [still, most, nearest] = [0, 0, Infinity];
+  while (game.time < 60) {
+    game.player.patience = 100;
+    const { x, y } = game.dale;
+    game.step({ face: true });
+    if (game.dale.mood !== 'hunting') continue;
+    const isStill = Math.hypot(game.dale.x - x, game.dale.y - y) < 0.0005;
+    const far = Math.hypot(game.dale.x - game.player.x, game.dale.y - game.player.y);
+    still = isStill && far > 2.2 ? still + 1 / 60 : 0;
+    most = Math.max(most, still);
+    nearest = Math.min(nearest, far);
+  }
+  assert.ok(most < 1, `he stood for ${most} seconds`);
+  assert.ok(nearest < 2, `he never came nearer than ${nearest} meters`);
+});

@@ -27,6 +27,123 @@ export const effects = {
     chip.noise(time + 0.03, 0.04, 0.9, { pitch: 1400 });
     chip.beep(210, time + 0.03, 0.06, 0.5, { to: 120, wave: 'triangle' });
   },
+  roll(chip, time) {
+    for (let badge = 0; badge < 12; badge++) effects.printer(chip, time + badge * 0.03);
+    chip.beep(300, time + 0.36, 0.5, 0.6, { to: 60, wave: 'sawtooth', soft: 1200 });
+  },
+  shredder(chip, time) {
+    chip.beep(120, time, 0.3, 2, { to: 30, wave: 'triangle' });
+    chip.noise(time, 0.09, 2.2, { pitch: 1300 });
+    chip.noise(time + 0.03, 0.34, 1.5, { pitch: 480 });
+    for (let turn = 0; turn < 3; turn++)
+      chip.noise(time + 0.42 + turn * 0.09, 0.05, 0.8, { pitch: 2100 });
+  },
+  bothHoppers(chip, time) {
+    effects.shredder(chip, time);
+    chip.beep(80, time, 0.6, 2.2, { to: 22, wave: 'triangle' });
+    chip.noise(time + 0.05, 0.6, 1.8, { pitch: 300 });
+  },
+  rope(chip, time) {
+    chip.noise(time, 0.16, 1, { pitch: 2400, wide: 1.6 });
+    chip.beep(240, time, 0.16, 0.6, { to: 900, wave: 'triangle' });
+  },
+  ropeAcross(chip, time) {
+    for (const [index, note] of [392, 523].entries())
+      chip.beep(note, time + index * 0.09, 0.14, 0.8, { wave: 'triangle' });
+  },
+  tripped(chip, time) {
+    chip.beep(330, time, 0.12, 1, { to: 110, wave: 'triangle' });
+    chip.noise(time + 0.18, 0.2, 1.6, { pitch: 300 });
+  },
+  tube(chip, time) {
+    chip.beep(70, time, 0.22, 1.8, { to: 210, wave: 'triangle' });
+    chip.noise(time, 0.25, 1.4, { pitch: 900, wide: 1.8 });
+  },
+  sticky(chip, time) {
+    effects.tube(chip, time);
+  },
+  stuck(chip, time) {
+    chip.beep(880, time, 0.05, 0.6);
+    chip.beep(1175, time + 0.09, 0.07, 0.6);
+  },
+  boom(chip, time) {
+    chip.beep(95, time, 0.7, 2.6, { to: 20, wave: 'triangle' });
+    chip.noise(time, 0.12, 2.4, { pitch: 900 });
+    chip.noise(time + 0.04, 0.8, 2.2, { pitch: 220 });
+  },
+  extinguisher(chip, time) {
+    chip.noise(time, 0.1, 0.8, { pitch: 5200, wide: 1.8 });
+  },
+  wholeTank(chip, time) {
+    chip.noise(time, 0.8, 1.8, { pitch: 3400, wide: 1.8 });
+    chip.beep(60, time, 0.5, 1.4, { to: 180, wave: 'triangle' });
+  },
+  frozen(chip, time) {
+    for (const [index, note] of [1568, 2093, 2637].entries())
+      chip.beep(note, time + index * 0.05, 0.3, 0.4, { wave: 'triangle' });
+  },
+  shattered(chip, time) {
+    for (let bit = 0; bit < 9; bit++)
+      chip.noise(time + bit * 0.035, 0.06, 1.1, { pitch: 3000 + ((bit * 1337) % 4000) });
+    chip.beep(140, time, 0.2, 1.6, { to: 40, wave: 'triangle' });
+  },
+  buffer(chip, time) {
+    chip.beep(92, time, 0.12, 0.9, { to: 104, wave: 'sawtooth', soft: 700 });
+    chip.noise(time, 0.1, 0.5, { pitch: 420 });
+  },
+  ride(chip, time) {
+    chip.beep(130, time, 0.12, 1, { to: 150, wave: 'sawtooth', soft: 900 });
+  },
+  terms(chip, time) {
+    chip.noise(time, 1.1, 1.8, { pitch: 1500, wide: 1.8 });
+    chip.beep(55, time, 1.2, 2, { to: 28, wave: 'triangle' });
+    for (const note of [131, 196, 262])
+      chip.beep(note, time, 1.1, 0.6, { wave: 'sawtooth', soft: 900 });
+  },
+  code(chip, time) {
+    chip.beep(1047, time, 1.6, 0.5, { wave: 'triangle' });
+  },
+  volume(chip, time) {
+    chip.beep(75, time, 0.9, 3, { to: 18, wave: 'triangle' });
+    chip.noise(time, 0.5, 2.6, { pitch: 180 });
+    chip.noise(time, 0.05, 2, { pitch: 1200 });
+  },
+  index(chip, time) {
+    effects.volume(chip, time);
+    chip.beep(50, time, 1.8, 3, { to: 14, wave: 'triangle' });
+  },
+  turnedBack(chip, time) {
+    chip.beep(1320, time, 0.3, 0.9, { to: 1760, wave: 'triangle' });
+    chip.noise(time, 0.05, 1.8, { pitch: 2800 });
+  },
+  blocked(chip, time) {
+    chip.noise(time, 0.08, 1.4, { pitch: 700 });
+  },
+  staggered(chip, time) {
+    chip.beep(520, time, 0.22, 0.5, { to: 260, wave: 'triangle' });
+  },
+  settled(chip, time) {
+    for (const [index, note] of [523, 659, 988].entries())
+      chip.beep(note, time + index * 0.05, 0.16, 0.6, { wave: 'triangle' });
+  },
+  sunk(chip, time) {
+    chip.noise(time, 0.9, 1.4, { pitch: 600, wide: 1.8 });
+  },
+  scalded(chip, time) {
+    chip.noise(time, 0.6, 1.4, { pitch: 1600 });
+    chip.beep(300, time, 0.4, 0.9, { to: 700, wave: 'sawtooth', soft: 1200 });
+  },
+  violation(chip, time) {
+    chip.beep(740, time, 0.09, 0.8, { to: 560 });
+    chip.beep(740, time + 0.12, 0.09, 0.8, { to: 560 });
+  },
+  elevator(chip, time) {
+    chip.beep(1319, time, 0.5, 0.6, { wave: 'triangle' });
+    chip.beep(1047, time + 0.3, 0.9, 0.6, { wave: 'triangle' });
+  },
+  supplies(chip, time) {
+    effects['got printer'](chip, time);
+  },
   bell(chip, time) {
     chip.beep(2093, time, 1.3, 0.7, { wave: 'triangle', soft: 9000 });
     chip.beep(4186, time, 0.7, 0.25, { wave: 'triangle', soft: 9000 });
@@ -105,6 +222,27 @@ export const effects = {
     chip.noise(time, 0.06, 1, { pitch: 2600 });
     for (const [index, note] of [330, 440, 659].entries())
       chip.beep(note, time + 0.08 + index * 0.1, 0.2, 0.55, { wave: 'sawtooth' });
+  },
+  'got shredder'(chip, time) {
+    effects['got printer'](chip, time);
+  },
+  'got rope'(chip, time) {
+    effects['got printer'](chip, time);
+  },
+  'got tube'(chip, time) {
+    effects['got printer'](chip, time);
+  },
+  'got extinguisher'(chip, time) {
+    effects['got printer'](chip, time);
+  },
+  'got terms'(chip, time) {
+    effects['got printer'](chip, time);
+  },
+  'got paper'(chip, time) {
+    effects['got labels'](chip, time);
+  },
+  'got charge'(chip, time) {
+    effects['got labels'](chip, time);
   },
   'got labels'(chip, time) {
     chip.beep(587, time, 0.06, 0.5);

@@ -72,7 +72,9 @@ export const how = {
     ['Shift', 'Run. In the lobby, if you must'],
     ['Mouse', 'Turn, and use the tool. Click the picture first'],
     ['Space', 'Use the tool'],
-    ['1 to 4, Q', 'Another tool'],
+    ['F', 'Its second use. Or the other mouse button'],
+    ['1 to 0, Q', 'Another tool. Or the wheel'],
+    ['B', 'Ring the bell. They all look'],
     ['T', 'Turn to the nearest person'],
     ['G', 'Turn to the way on'],
     ['L', 'Write down who is here'],
@@ -81,6 +83,7 @@ export const how = {
   thumbs: [
     ['Stick', 'Walk and turn. Push it to the edge to run'],
     ['Red button', 'Use the tool'],
+    ['Orange button', 'Its second use'],
     ['Yellow button', 'Another tool'],
     ['Menu', 'This menu'],
   ],

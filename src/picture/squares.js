@@ -8,7 +8,7 @@ import { eachBlock, LETTER_WIDTH } from './letters.js';
 // an artist with a small screen and a deadline did by hand.
 
 const DRAWN_AT = 4;
-const SHADES = 8; // the step between two shades of a color, out of 255
+const SHADES = 8; // the step between two shades of a color, out of 255, unless somebody wants fewer
 const SOLID = 120;
 
 /** What an artist in content/art/ is given: a canvas, and short ways to say the usual things. */
@@ -104,7 +104,7 @@ function sheet(width, height) {
  * Runs `draw` with a brush, and returns the squares: `{ width, height, colors }`, with one number for
  * each square, and 0 where there is nothing. `scale` makes the same drawing in more or fewer squares.
  */
-export function toSquares(width, height, draw, { scale = 1, seed = 1 } = {}) {
+export function toSquares(width, height, draw, { scale = 1, seed = 1, shades = SHADES } = {}) {
   const across = Math.round(width * scale);
   const down = Math.round(height * scale);
   const large = sheet(across * DRAWN_AT, down * DRAWN_AT);
@@ -121,7 +121,7 @@ export function toSquares(width, height, draw, { scale = 1, seed = 1 } = {}) {
     if (solid < SOLID) continue;
     // All three change together. Rounded apart, they would turn a gray wall pink.
     const brightest = Math.max(red, green, blue, 1);
-    const change = Math.min(255, Math.round(brightest / SHADES) * SHADES) / brightest;
+    const change = Math.min(255, Math.round(brightest / shades) * shades) / brightest;
     const [r, g, b] = [red, green, blue].map((value) => Math.round(value * change));
     colors[index] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
   }

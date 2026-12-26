@@ -10,14 +10,14 @@ export function sighted(game) {
   const far = person ? Math.hypot(person.x - player.x, person.y - player.y) : Infinity;
   const keys = { ahead: 0, side: 0, turn: 0 };
   const wantsCoffee = game.errand?.what === 'coffee';
-  const canFight = !wantsCoffee && person && (far < 2 || (player.labels > 0 && far < 12));
+  const canFight = !wantsCoffee && person && (far < 2 || (canShoot(player, far) && far < 12));
   const to = canFight ? person : game.wayOn();
   if (!to) return keys;
   const off = angleBetween(player.angle, Math.atan2(to.y - player.y, to.x - player.x));
   keys.turn = Math.max(-1, Math.min(1, off * 5));
   if (canFight) {
-    keys.tool = player.labels > 0 ? 'printer' : 'clipboard';
-    if (far > 6 && player.bellWaits === 0) keys.tool = 'bell';
+    keys.tool = person.mood === 'frozen' && far < 2.2 ? 'clipboard' : toolFor(player, far);
+    if (far > 6) keys.bell = true;
     keys.fire = Math.abs(off) < 0.12;
     keys.side = Math.sin(game.time * 1.7) > 0 ? 1 : -1;
   } else if (Math.abs(off) < 0.7) keys.ahead = 1;
@@ -26,14 +26,19 @@ export function sighted(game) {
 
 /** Plays only with what the visitor log says, and the two keys that turn you by themselves. */
 export function listening(game, log) {
-  const { person, labels, busy, bell, wantsCoffee } = log.sense(game);
+  const { person, labels, paper, busy, bell, wantsCoffee } = log.sense(game);
   if (busy) return {};
-  if (person && bell) return { tool: 'bell', fire: true };
+  if (person && bell) return { bell: true };
   if (person && !wantsCoffee && (person.steps < 5 || labels > 0)) {
-    return { face: true, fire: person.isAhead, tool: labels > 0 ? 'printer' : 'clipboard' };
+    const tool = paper > 0 && person.steps < 6 ? 'shredder' : labels > 0 ? 'printer' : 'clipboard';
+    return { face: true, fire: person.isAhead, tool };
   }
   return { way: true, ahead: 1 };
 }
+
+const canShoot = ({ supplies }, far) => supplies.labels > 0 || (supplies.paper > 0 && far < 5);
+const toolFor = ({ supplies }, far) =>
+  supplies.paper > 0 && far < 5 ? 'shredder' : supplies.labels > 0 ? 'printer' : 'clipboard';
 
 export function play(game, bot, { most = 400, log } = {}) {
   while (!game.isOver && game.time < most) {
@@ -51,7 +56,7 @@ export function clumsy(game) {
   const { player, time } = game;
   const [person, keys] = [game.nearest(), { ahead: 0, turn: 0 }];
   const far = person ? Math.hypot(person.x - player.x, person.y - player.y) : Infinity;
-  const canFight = person && (far < 2.4 || (player.labels > 0 && far < 14));
+  const canFight = person && (far < 2.4 || (canShoot(player, far) && far < 14));
   const to = canFight ? person : game.wayOn();
   if (!to) return keys;
   const misses = canFight
@@ -60,7 +65,7 @@ export function clumsy(game) {
   const off = angleBetween(player.angle, Math.atan2(to.y - player.y, to.x - player.x) + misses);
   keys.turn = Math.max(-0.6, Math.min(0.6, off * 3));
   if (canFight) {
-    keys.tool = player.labels > 0 ? 'printer' : 'clipboard';
+    keys.tool = toolFor(player, far);
     keys.fire = Math.abs(off) < 0.25 && Math.floor(time * 1.3) % 3 > 0;
   } else if (Math.abs(off) < 0.8) keys.ahead = 0.85;
   return keys;

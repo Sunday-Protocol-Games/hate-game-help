@@ -237,7 +237,7 @@ export class Caster {
    * Somebody or something flat that always faces the eye, and stands on its lowest row. `glow` is how
    * much of it is let through, for whatever is made of light.
    */
-  drawStanding(eye, { x, y, z, size, picture, bright = 0, glow = 0, turn = 0 }) {
+  drawStanding(eye, { x, y, z, size, picture, bright = 0, glow = 0, turn = 0, tint }) {
     const at = this.place(eye, x, y, z);
     if (!at) return;
     const { width, height, colors } = picture;
@@ -245,7 +245,9 @@ export class Caster {
     const wide = (tall * width) / height;
     const [left, top] = [at.x - wide / 2, at.y - tall];
     if (turn) return this.#drawTurned(at, picture, tall, this.#lightOn(x, y, at.far), turn);
-    const [red, green, blue] = bright ? [bright, bright, bright] : this.#lightOn(x, y, at.far);
+    const [red, green, blue] = (
+      bright ? [bright, bright, bright] : this.#lightOn(x, y, at.far)
+    ).map((part, which) => Math.min(256, tint ? part * tint[which] : part));
     const near = at.far - 0.25; // so that feet aren't lost in the floor that they stand on
     const right = Math.min(WIDTH, Math.ceil(left + wide));
     const bottom = Math.min(VIEW_HEIGHT, Math.ceil(top + tall));

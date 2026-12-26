@@ -213,4 +213,43 @@ export const icons = {
       );
     art.line('M8 10.6L13.6 14.6', '#8e96a3', 2.6);
   },
+  shredder(art) {
+    art.path('M4 6H20L22 21H2Z', '#6e6e84', DEEP, 1);
+    art.path('M5 6H19V9H5Z', '#0a0510');
+    for (let strip = 0; strip < 5; strip++) art.line(`M${6 + strip * 3} 6V1.6`, '#fffdf2', 1.8);
+    art.box(6, 12, 12, 5, '#d8322b');
+  },
+  rope(art) {
+    art.line('M6 20Q4 10 12 11T18 4', '#d8404c', 3.6);
+    art.line('M18 5Q22 2 21 7Q20 10 17 9', '#e8c35a', 2);
+    art.path('M3 17H9V22H3Z', '#e8c35a', DEEP, 0.9);
+  },
+  tube(art) {
+    art.within({ x: 12, y: 12, turn: 0.7 }, () => {
+      art.path('M-4 -9H4V10H-4Z', '#c99a4c', DEEP, 1);
+      art.path('M-5.4 -10H5.4V-6H-5.4Z', '#ffe0a0', DEEP, 0.8);
+      art.oval(0, -10, 3.4, 2.4, '#d8322b');
+    });
+  },
+  extinguisher(art) {
+    art.path('M8 22V10Q8 6 13 6T18 10V22Z', '#d8322b', DEEP, 1);
+    art.path('M10 2H16V6H10Z', '#8e96a3', DEEP, 0.8);
+    art.line('M10 4Q4 5 4 11', '#2b1720', 2);
+    art.box(10, 12, 6, 5, '#fffdf2');
+  },
+  buffer(art) {
+    art.line('M20 2L13 12', '#8e96a3', 2.4);
+    art.path('M4 16Q4 10 12 10T20 16Z', '#e8b83a', DEEP, 1);
+    art.box(2, 16, 20, 5, '#d8322b');
+  },
+  terms(art) {
+    art.path('M5 5H19V20H5Z', '#f6eedd', DEEP, 1);
+    for (const y of [9, 12, 15]) art.box(7, y, 9, 1.2, '#8a8270');
+    art.oval(12, 4.6, 7.4, 2.8, '#d8caa0', DEEP, 0.9);
+  },
+  code(art) {
+    art.path('M3 14Q12 10 21 14L20 21H4Z', '#a01f48', DEEP, 1);
+    art.oval(12, 13, 6.4, 2.6, '#e8c35a', DEEP, 0.9);
+    art.oval(12, 10.6, 3.2, 2.2, '#ff4a36', DEEP, 0.8);
+  },
 };

@@ -3,7 +3,7 @@
 
 import { desk, digit, face, icons, niche } from '../../content/art/bar.js';
 import { bar as words } from '../../content/words.js';
-import { TOOL_NAMES, TOOLS } from '../game/rules.js';
+import { SUPPLIES, TOOL_KEYS, TOOLS } from '../game/rules.js';
 import { VIEW_HEIGHT } from './caster.js';
 import { wrap } from './letters.js';
 import { BAR_HEIGHT, WIDTH } from './pen.js';
@@ -71,8 +71,12 @@ export function drawBar(pen, game, mess, message) {
   number(pen, PATIENCE, words.patience, `${left}%`, left <= 30);
   gauge(pen, PATIENCE, player.patience / 100, left > 30 ? '#ffb03b' : LOW);
 
-  number(pen, LABELS, words.labels, String(player.labels), player.labels <= 10);
-  gauge(pen, LABELS, player.labels / 200, player.labels > 10 ? '#ffb03b' : LOW);
+  // Whatever the tool in hand runs on, and labels if it runs on nothing.
+  const supply = TOOLS[player.tool].runsOn ?? 'labels';
+  const [has, { most }] = [player.supplies[supply], SUPPLIES[supply]];
+  const isLow = has <= most / 20;
+  number(pen, LABELS, words[supply], String(Math.floor(has)), isLow);
+  gauge(pen, LABELS, has / most, isLow ? LOW : '#ffb03b');
 
   pen.picture(art('niche'), ARCH[0], top - ARCH_RISES);
   pen.picture(art(`face:${moodOf(game, mess).join(':')}`), ARCH[0], top - ARCH_RISES);
@@ -80,6 +84,7 @@ export function drawBar(pen, game, mess, message) {
   drawTools(pen, player, top);
   drawCounts(pen, game, mess, top);
   drawDale(pen, game);
+  if (player.hasCrackedTheDesk) drawCrack(pen, top);
   if (!message) return;
   const lines = wrap(message, LETTERS_IN_LINE);
   lines.forEach((line, at) => centered(pen, line, 44 + at * LINE, PALE));
@@ -106,22 +111,80 @@ function gauge(pen, [x, y, width, height], part, color) {
   pen.box(x + 8, top, (width - 16) * Math.max(0, Math.min(1, part)), 3, color);
 }
 
+/** The one in hand, and a number for each of the others: lit if there's something in it. */
 function drawTools(pen, player, barTop) {
   const [x, y, width] = TOOL_CASE;
   const top = barTop + y;
   pen.centered(words.tools, top + 5, PALE, 1, x + width / 2);
-  TOOL_NAMES.forEach((tool, slot) => {
-    const left = x + 5 + slot * 25;
+  pen.box(x + 5, top + 14, 23, 22, BRASS);
+  pen.box(x + 6, top + 15, 21, 20, '#7a3a1c');
+  pen.picture(art(`icon:${player.tool}`), x + 6, top + 14);
+  TOOL_KEYS.forEach((tool, slot) => {
+    const left = x + 31 + (slot % 5) * 14.6;
+    const down = top + 14 + Math.floor(slot / 5) * 11.4;
     const isNow = tool === player.tool;
-    pen.box(left, top + 14, 23, 22, isNow ? BRASS : '#0d0912');
-    pen.box(left + 1, top + 15, 21, 20, isNow ? '#7a3a1c' : '#2b2230');
+    pen.box(left, down, 13, 10, isNow ? BRASS : '#0d0912');
     if (!player.tools.has(tool)) return;
-    pen.picture(art(`icon:${tool}`), left + 1, top + 14, 1, isNow ? 256 : 150);
-    if (tool === 'bell' && player.bellWaits > 0)
-      pen.box(left + 1, top + 33, 21 * (1 - player.bellWaits / TOOLS.bell.wait), 2, BRASS);
-    pen.text(String(slot + 1), left + 2, top + 16, EDGE);
-    pen.text(String(slot + 1), left + 1, top + 15, isNow ? PALE : '#b9a9b0');
+    const color = isNow ? EDGE : player.hasSome(tool) ? BRASS : '#7a6470';
+    pen.text(String((slot + 1) % 10), left + 4, down + 2, color);
   });
+  // The bell has a key of its own, and takes a while to be worth ringing again.
+  const rung = 1 - player.bellWaits / TOOLS.bell.wait;
+  pen.box(x + 5, top + 37, (width - 10) * rung, 1, rung === 1 ? BRASS : '#7a6470');
+}
+
+/** What happens to a desk when an index lands: down, across, and forked, as far as it goes each time. */
+const CRACKS = [
+  [
+    [196, 0],
+    [190, 9],
+    [178, 13],
+    [171, 24],
+    [152, 29],
+    [143, 41],
+    [128, 52],
+  ],
+  [
+    [171, 24],
+    [160, 19],
+    [139, 21],
+    [118, 15],
+    [104, 20],
+  ],
+  [
+    [152, 29],
+    [156, 40],
+    [168, 52],
+  ],
+  [
+    [284, 0],
+    [291, 11],
+    [287, 20],
+    [303, 31],
+    [300, 52],
+  ],
+  [
+    [303, 31],
+    [327, 35],
+    [344, 44],
+    [371, 43],
+  ],
+];
+
+function drawCrack(pen, top) {
+  for (const crack of CRACKS)
+    for (let bend = 1; bend < crack.length; bend++) {
+      const [[fromX, fromY], [toX, toY]] = [crack[bend - 1], crack[bend]];
+      const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
+      for (let step = 0; step < steps; step++) {
+        const x = Math.round(fromX + ((toX - fromX) * step) / steps);
+        const y = top + Math.round(fromY + ((toY - fromY) * step) / steps);
+        if (y < top + BAR_HEIGHT - 1) {
+          pen.box(x, y + 1, 2, 1, '#8a6a4a');
+          pen.box(x, y, 2, 1, '#050208');
+        }
+      }
+    }
 }
 
 function drawCounts(pen, game, mess, barTop) {
@@ -136,7 +199,11 @@ function drawCounts(pen, game, mess, barTop) {
   pen.centered(`${mess.percent}%`, top + 29, LOW, 1, middle);
 }
 
-function drawDale(pen, { stage, dale }) {
+function drawDale(pen, { stage, dale, hasGoneOn }) {
+  if (stage === 'after' && !hasGoneOn) {
+    centered(pen, words.beaten, 10, BRASS);
+    centered(pen, words.wayOn, 21, PALE);
+  }
   if (stage !== 'dale') return;
   centered(pen, 'DALE', 10, PALE);
   pen.box(WIDTH / 2 - 81, 20, 162, 6, EDGE);

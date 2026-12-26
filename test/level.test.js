@@ -32,17 +32,23 @@ test('no wall has more than two sides, and no two rooms overlap', () => {
   }
 });
 
-test('everything can be walked to, and the closet only when its wall is down', () => {
+test('everything can be walked to, once the closet is open', () => {
   const plan = new Plan(level);
   const ways = new Ways(plan);
-  const reached = ({ x, y }) => ways.flood(level.start)[ways.cellAt(x, y)] >= 0;
+  const steps = () => ways.flood(level.start);
+  const all = [...level.things, ...level.seats, level.dale, ...level.crew.flat(), ...level.later];
+  const reached = (steps, { x, y }) => steps[ways.cellAt(x, y)] >= 0;
   const inCloset = ({ x, y }) => plan.roomAt(x, y).name === 'the supply closet';
-  const all = [...level.things, ...level.seats, level.dale, ...level.crew.flat()];
-  for (const one of all) assert.equal(reached(one), !inCloset(one), JSON.stringify(one));
+  const before = steps();
+  for (const one of [...level.things, ...level.seats])
+    assert.equal(reached(before, one), !inCloset(one) && !one.isPastTheCloset, JSON.stringify(one));
+  assert.ok(!reached(before, level.elevator));
   const hole = plan.room('the hole in the wall');
   hole.ceiling = hole.opensTo;
   ways.survey();
-  for (const one of all) assert.ok(reached(one), JSON.stringify(one));
+  const after = steps();
+  for (const one of all) assert.equal(reached(after, one), !one.needsRope, JSON.stringify(one));
+  assert.ok(reached(after, level.elevator));
 });
 
 test('the window is only for looking', () => {
@@ -97,6 +103,10 @@ test('no lamp goes from light to dark and back more than three times a second', 
   }
   assert.ok(lowest < 0.5, 'Dale has been at the lights');
   assert.ok(turns / game.time < 3, `${turns} in ${game.time} seconds`);
+});
+
+test('a floor asks for songs that exist', () => {
+  for (const name of Object.values(level.music)) assert.ok(songs[name], name);
 });
 
 test('every bar of every song has sixteen steps, and notes that exist', () => {

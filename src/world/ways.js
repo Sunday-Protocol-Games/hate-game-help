@@ -26,7 +26,7 @@ export class Ways {
   constructor(plan) {
     this.plan = plan;
     const xs = plan.lines.flatMap(({ ax, bx }) => [ax, bx]).filter((x) => x < 40);
-    const ys = plan.lines.flatMap(({ ay, by }) => [ay, by]).filter((y) => y > -20 && y < 40);
+    const ys = plan.lines.flatMap(({ ay, by }) => [ay, by]).filter((y) => y > -20 && y < 60);
     this.left = Math.min(...xs);
     this.top = Math.min(...ys);
     this.wide = Math.ceil((Math.max(...xs) - this.left) / CELL);
@@ -37,12 +37,13 @@ export class Ways {
   /** Has to be done again when a wall comes down. A door doesn't count, because they all open. */
   survey() {
     const { plan, wide, tall } = this;
+    const near = this.#linesNear();
     this.floors = new Float32Array(wide * tall).fill(NaN);
     for (let cell = 0; cell < wide * tall; cell++) {
       const { x, y } = this.middle(cell);
       const room = plan.roomAt(x, y);
       if (!room || room.kind === 'table' || room.look.floor === 'fire') continue;
-      const tight = plan.lines.some(
+      const tight = near[cell].some(
         (line) => plan.stops(line, room.floor, true) && distanceTo(line, x, y) < ROOM_TO_STAND,
       );
       if (!tight) this.floors[cell] = room.floor;
@@ -50,10 +51,10 @@ export class Ways {
     this.next = Array.from(this.floors, (_, cell) =>
       WAYS.map(([across, down], way) => {
         const to = this.#beside(cell, across, down);
-        if (to < 0 || !this.#canWalk(cell, to)) return -1;
+        if (to < 0 || !this.#canWalk(cell, to, near[cell])) return -1;
         if (way < 4) return to;
         const corners = [this.#beside(cell, across, 0), this.#beside(cell, 0, down)];
-        return corners.every((corner) => this.#canWalk(cell, corner)) ? to : -1;
+        return corners.every((corner) => this.#canWalk(cell, corner, near[cell])) ? to : -1;
       }),
     );
     this.from = this.floors.length ? Array.from(this.floors, () => []) : [];
@@ -66,11 +67,34 @@ export class Ways {
     return x < 0 || y < 0 || x >= this.wide || y >= this.tall ? -1 : y * this.wide + x;
   }
 
-  #canWalk(from, to) {
+  /** The walls and edges that are close enough to each square to matter to it. */
+  #linesNear() {
+    const near = Array.from({ length: this.wide * this.tall }, () => []);
+    const at = (value, from) => Math.floor((value - from) / CELL);
+    for (const line of this.plan.lines) {
+      const [left, right] = [Math.min(line.ax, line.bx), Math.max(line.ax, line.bx)];
+      const [top, bottom] = [Math.min(line.ay, line.by), Math.max(line.ay, line.by)];
+      const lastRow = Math.min(this.tall - 1, at(bottom, this.top) + 1);
+      const lastColumn = Math.min(this.wide - 1, at(right, this.left) + 1);
+      for (let row = Math.max(0, at(top, this.top) - 1); row <= lastRow; row++)
+        for (let column = Math.max(0, at(left, this.left) - 1); column <= lastColumn; column++)
+          near[row * this.wide + column].push(line);
+    }
+    return near;
+  }
+
+  /** Whether somebody could stand exactly here, and not only near it. */
+  isOpen({ x, y }) {
+    const [column, row] = [Math.floor((x - this.left) / CELL), Math.floor((y - this.top) / CELL)];
+    const cell = this.#beside(row * this.wide + column, 0, 0);
+    return cell >= 0 && !Number.isNaN(this.floors[cell]);
+  }
+
+  #canWalk(from, to, near) {
     const rise = this.floors[to] - this.floors[from];
     if (!(rise <= STEP && rise >= -LONGEST_DROP)) return false; // NaN, where nobody can stand, is neither
     const [a, b] = [this.middle(from), this.middle(to)];
-    return !this.plan.lines.some(
+    return !near.some(
       (line) =>
         crossing(a.x, a.y, b.x - a.x, b.y - a.y, line) >= 0 &&
         crossing(a.x, a.y, b.x - a.x, b.y - a.y, line) <= 1 &&

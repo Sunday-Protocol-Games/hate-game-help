@@ -1,6 +1,6 @@
 // Copyright 2027 Sunday Protocol Games. All rights reserved: see LICENSE.md.
 
-// Dale and his crew. Each is 64 squares each way, and stands on its lowest row.
+// Dale, and everybody else through crew.js. Each is 64 squares each way, and stands on its lowest row.
 //
 // The poses: `stand`, `left` and `right` (a step with each foot), `reach` (about to do something),
 // `flinch`, `down`, `sit`, and `back`, `backLeft` and `backRight` from behind. Somebody whom Heaven has
@@ -8,7 +8,9 @@
 //
 // None of them is human. They're hollow, and as white as plaster, and Heaven makes them by the dozen.
 
-const LINE = '#2a2430';
+import { CREW, crewMember, crewParts } from './crew.js';
+
+const LINE = '#1c1420';
 const PLASTER = '#d9d3cd';
 const SHADE = '#a59d9c';
 
@@ -22,26 +24,6 @@ const LOOKS = {
     visor: '#f0a52c',
     wide: 1.12,
     halo: ['#e0481a', '#ffd070'], // Heaven's own is fire
-  },
-  hauler: {
-    armor: '#ff8a2a',
-    dark: '#c25a10',
-    trim: '#ffe066',
-    vest: '#ff8a2a',
-    stripe: '#fff3b0',
-    visor: '#3b4a5c',
-    wide: 1.06,
-    hat: '#ffd23c',
-  },
-  nailer: {
-    armor: '#4f86c6',
-    dark: '#2f5c94',
-    trim: '#dfe7ef',
-    vest: '#ff8a2a',
-    stripe: '#fff3b0',
-    visor: '#3b4a5c',
-    wide: 0.86,
-    hat: '#f4f4f4',
   },
 };
 
@@ -170,14 +152,6 @@ function gun(art, kind, x, y, up) {
   });
 }
 
-function hammer(art, x, y, up) {
-  art.within({ x, y, turn: up ? 0.2 : 0.62 }, () => {
-    art.path('M-1.4 6H1.4V-17H-1.4Z', '#a9713c', LINE, 0.8);
-    art.path('M-7 -23H7V-15.6H-7Z', '#8e96a3', LINE, 1);
-    art.box(-6, -22, 12, 1.6, '#d5dae1');
-  });
-}
-
 function lying(art, kind, look) {
   art.within({ x: 3, y: 79, turn: -Math.PI / 2, wide: 0.9 }, () => {
     for (const side of [-1, 1]) leg(art, side, 0, look);
@@ -214,6 +188,10 @@ function sitting(art, kind, look, wrong) {
 }
 
 export function person(art, kind, pose, wrong) {
+  if (CREW.includes(kind)) {
+    crewMember(art, kind, pose);
+    return;
+  }
   const look = LOOKS[kind];
   const isBack = pose.startsWith('back');
   const foot = pose.replace(/^back/, '').toLowerCase();
@@ -227,20 +205,13 @@ export function person(art, kind, pose, wrong) {
       leg(art, -1, left, look, wrong);
       leg(art, 1, right, look);
       const carries = () => {
-        if (kind === 'hauler') hammer(art, isUp ? 47 : 45, isUp ? 23 : 38, isUp);
-        else gun(art, kind, kind === 'dale' ? 33 : 34, isUp ? 29 : 36, isUp);
+        gun(art, kind, 33, isUp ? 29 : 36, isUp);
       };
       if (isBack) carries();
       body(art, kind, look, isBack);
-      if (kind === 'hauler') {
-        if (!isBack) carries();
-        arm(art, -1, isUp ? [44, 15] : [18, 40], look);
-        arm(art, 1, isUp ? [49, 18] : [46, 38], look, wrong);
-      } else {
-        if (!isBack) carries();
-        arm(art, -1, isBack ? [24, 36] : [23, isUp ? 31 : 40], look);
-        arm(art, 1, isBack ? [40, 36] : [39, isUp ? 30 : 37], look, wrong);
-      }
+      if (!isBack) carries();
+      arm(art, -1, isBack ? [24, 36] : [23, isUp ? 31 : 40], look);
+      arm(art, 1, isBack ? [40, 36] : [39, isUp ? 30 : 37], look, wrong);
       head(art, kind, look, { isBack, flinch: pose === 'flinch', wrong });
       halo(art, kind === 'dale' ? 1.8 : 2.6, kind === 'dale' ? 0 : 0.3, look);
     },
@@ -248,12 +219,18 @@ export function person(art, kind, pose, wrong) {
 }
 
 /** What flies off, and is put back on more or less. */
-export const parts = {
+const dales = {
   helmet: (art, kind) => art.within({ y: 19 }, () => head(art, kind, LOOKS[kind], {})),
   arm: (art, kind) => art.within({ x: -10, y: 6 }, () => arm(art, 1, [47, 40], LOOKS[kind])),
   leg: (art, kind) => art.within({ x: -6, y: -20 }, () => leg(art, 1, 0, LOOKS[kind])),
   vest: (art, kind) => art.within({ y: 2 }, () => body(art, kind, LOOKS[kind], false)),
 };
+export const parts = Object.fromEntries(
+  Object.keys(dales).map((part) => [
+    part,
+    (art, kind) => (CREW.includes(kind) ? crewParts : dales)[part](art, kind),
+  ]),
+);
 
 /** The angel who helps. It is so pleased. */
 export function helper(art) {

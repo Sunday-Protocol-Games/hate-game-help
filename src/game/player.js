@@ -1,23 +1,29 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { PLAYER, TOOLS, TOOL_NAMES } from './rules.js';
+import { GUARD, PLAYER, SUPPLIES, TOOLS, TOOL_NAMES } from './rules.js';
 
 const QUICK_TURN = 9; // radians a second, when somebody asks to be faced
 const FALLING = 14;
+const HEAD = 1.7;
+const RIDES = 2.1; // times as fast, on the floor buffer
 
 /** The demon at the front desk. */
 export class Player {
   radius = PLAYER.radius;
   patience = PLAYER.patience;
-  labels = 0;
+  supplies = Object.fromEntries(Object.keys(SUPPLIES).map((name) => [name, 0]));
   tools = new Set(['clipboard', 'bell', 'mop']);
   tool = 'clipboard';
   waits = 0; // until the tool can be used again
   bellWaits = 0;
   used = 9; // seconds since a tool was
   walked = 0;
-  fall = 0;
+  pushX = 0;
+  pushY = 0;
+  speedZ = 0;
+  isRiding = 0; // seconds more
+  guardedFor = 0; // seconds that the clipboard has been held up, or 0
 
   constructor({ x, y, angle }, plan) {
     Object.assign(this, { x, y, angle, plan });
@@ -29,20 +35,72 @@ export class Player {
     return this.z + PLAYER.eye;
   }
 
+  get labels() {
+    return this.supplies.labels;
+  }
+
+  get isInTheAir() {
+    return this.z > this.room.floor + 0.05;
+  }
+
+  /** Thrown, by something of his own. */
+  fly(angle, push, up) {
+    this.pushX += Math.cos(angle) * push;
+    this.pushY += Math.sin(angle) * push;
+    this.speedZ = Math.max(this.speedZ, 0) + up;
+    this.z += 0.02;
+  }
+
+  add(supply, amount = SUPPLIES[supply].each) {
+    this.supplies[supply] = Math.min(SUPPLIES[supply].most, this.supplies[supply] + amount);
+  }
+
+  take(tool) {
+    this.tools.add(tool);
+    this.tool = tool;
+    const { runsOn } = TOOLS[tool];
+    if (runsOn) this.add(runsOn, SUPPLIES[runsOn].withTool);
+  }
+
   step(keys, dt, faced) {
     this.waits = Math.max(0, this.waits - dt);
     this.bellWaits = Math.max(0, this.bellWaits - dt);
     this.used += dt;
     this.#turn(keys, dt, faced);
-    const [ahead, side] = [keys.ahead ?? 0, keys.side ?? 0];
+    this.guardedFor =
+      keys.other && TOOLS[this.tool].guards && this.waits === 0 ? this.guardedFor + dt : 0;
+    this.isRiding = Math.max(0, this.isRiding - dt);
+    const ahead = this.isRiding ? 1 : (keys.ahead ?? 0);
+    const side = keys.side ?? 0;
     const both = Math.max(1, Math.hypot(ahead, side));
-    const far = (PLAYER.speed * (keys.run ? PLAYER.run : 1) * dt) / both;
+    const pace = this.isRiding ? RIDES : this.guardedFor ? GUARD.slows : keys.run ? PLAYER.run : 1;
+    const far = (PLAYER.speed * pace * dt) / both;
     const [cos, sin] = [Math.cos(this.angle), Math.sin(this.angle)];
     const [fromX, fromY] = [this.x, this.y];
     this.plan.move(this, (cos * ahead - sin * side) * far, (sin * ahead + cos * side) * far);
     this.walked += Math.hypot(this.x - fromX, this.y - fromY);
-    settle(this, dt);
+    this.#fly(dt);
     this.#choose(keys);
+  }
+
+  #fly(dt) {
+    if (Math.abs(this.pushX) + Math.abs(this.pushY) > 0.05)
+      this.plan.move(this, this.pushX * dt, this.pushY * dt);
+    const slows = Math.exp((this.isInTheAir ? -1.6 : -7) * dt);
+    this.pushX *= slows;
+    this.pushY *= slows;
+    const { floor, ceiling } = this.room;
+    if (this.z < floor && this.speedZ <= 0) {
+      this.z = Math.min(floor, this.z + 4 * dt);
+      this.speedZ = 0;
+      return;
+    }
+    if (this.z === floor && this.speedZ <= 0) return;
+    this.speedZ -= FALLING * dt;
+    this.z = Math.min(this.z + this.speedZ * dt, Math.max(floor, ceiling - HEAD));
+    if (this.z > floor || this.speedZ > 0) return;
+    this.z = floor;
+    this.speedZ = 0;
   }
 
   #turn(keys, dt, faced) {
@@ -55,18 +113,25 @@ export class Player {
   #choose({ tool, next }) {
     if (tool && this.tools.has(tool)) this.tool = tool;
     if (!next) return;
-    const has = TOOL_NAMES.filter((name) => this.tools.has(name));
-    this.tool = has[(has.indexOf(this.tool) + 1) % has.length];
+    const has = TOOL_NAMES.filter((name) => this.hasSome(name));
+    const step = next < 0 ? has.length - 1 : 1;
+    this.tool = has[(Math.max(0, has.indexOf(this.tool)) + step) % has.length];
+  }
+
+  /** Whether he has a tool, and anything to put in it. */
+  hasSome(tool) {
+    const { runsOn } = TOOLS[tool];
+    return this.tools.has(tool) && (!runsOn || this.supplies[runsOn] > 0);
   }
 
   get isReady() {
     return this.tool === 'bell' ? this.bellWaits === 0 : this.waits === 0;
   }
 
-  useTool() {
+  useTool(wait = TOOLS[this.tool].wait) {
     this.used = 0;
     if (this.tool === 'bell') this.bellWaits = TOOLS.bell.wait;
-    this.waits = this.tool === 'bell' ? 0.4 : TOOLS[this.tool].wait;
+    this.waits = this.tool === 'bell' ? 0.4 : wait;
   }
 }
 

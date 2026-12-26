@@ -14,6 +14,7 @@ const machine = new Machine(
     knob: find('#knob'),
     fire: find('#fire'),
     second: find('#second'),
+    other: find('#other'),
     log: find('#log ol'),
   },
   { onPause: openMenu, onEnd: showEnd },

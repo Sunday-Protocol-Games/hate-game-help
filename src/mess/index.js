@@ -59,6 +59,15 @@ export const BITS = {
     bounce: 0.3,
     lies: 1.4,
   },
+  frost: {
+    colors: ['#cfe6f2', '#a9cde2', '#86b4d0'],
+    size: 0.055,
+    drag: 2.6,
+    bounce: 0,
+    lies: 1.2,
+    melts: true,
+  },
+  ice: { colors: ['#e2f4ff', '#a8dcf6', '#d9d3cd'], size: 0.13, drag: 0.3, bounce: 0.4, lies: 1 },
   paint: {
     colors: ['#e3101c', '#c40a16', '#f42a30'],
     size: 0.1,
@@ -84,6 +93,8 @@ export class Mess {
   parts = [];
   pillars = [];
   fountains = [];
+  booms = [];
+  shake = 0; // from 0 to 1
   interference = false;
   bloody = false;
   calm = false; // whoever asks for less motion gets it lying down already
@@ -109,7 +120,8 @@ export class Mess {
   /** How high the floor and the ceiling are everywhere, so that ten thousand screws needn't ask. */
   survey() {
     const { plan } = this;
-    [this.left, this.top, this.wide, this.tall] = [-8, -13, 160, 170];
+    const { left, top, wide, tall } = plan.extent;
+    [this.left, this.top, this.wide, this.tall] = [left, top, wide / CELL, tall / CELL];
     this.rooms = new Int16Array(this.wide * this.tall).fill(-1);
     for (let cell = 0; cell < this.rooms.length; cell++) {
       const x = this.left + ((cell % this.wide) + 0.5) * CELL;
@@ -145,7 +157,7 @@ export class Mess {
     this.kind[at] = KINDS.indexOf(kind);
     this.color[at] = Math.floor(this.random() * BITS[kind].colors.length);
     this.state[at] = 1;
-    this.dropped++;
+    if (!BITS[kind].melts) this.dropped++;
     if (this.calm) this.#layDown(at);
   }
 
@@ -195,6 +207,21 @@ export class Mess {
           3,
           2,
         );
+    if (name === 'boom') {
+      this.booms.push({ x, y, z, at: time });
+      this.shake = Math.max(this.shake, 0.6);
+      for (let bit = 0; bit < 70; bit++) this.add('paper', { x, y, z }, 6, 4);
+    }
+    if (name === 'volume' || name === 'index') {
+      this.shake = 1;
+      for (let bit = 0; bit < 50; bit++) this.add('sawdust', { x, y, z: z + 0.2 }, 5, 2.5);
+      for (let bit = 0; bit < 24; bit++) this.add('paper', { x, y, z: z + 1 }, 4, 4);
+    }
+    if (name === 'shredder' || name === 'bothHoppers')
+      this.#shred(about, name === 'shredder' ? 45 : 90);
+    if (name === 'extinguisher') this.#spray('frost', about, 5, 9);
+    if (name === 'wholeTank') this.#spray('frost', about, 130, 11);
+    if (name === 'shattered') for (let bit = 0; bit < 60; bit++) this.add('ice', chest, 4, 4);
     if (name === 'missed') this.add('paper', { x, y, z }, 0.5, 0.5);
     if (name === 'mop') this.wantsMopping = true;
     if (name === 'hit') {
@@ -208,6 +235,26 @@ export class Mess {
         this.#paint(900, chest, 7.5, 7);
         this.fountains.push({ about, until: time + FOUNTAIN_FOR });
       }
+    }
+  }
+
+  #shred(player, count) {
+    this.shake = Math.max(this.shake, count / 200);
+    this.#spray('paper', player, count, 13);
+  }
+
+  /** Ahead, from the hands of whoever is holding it. */
+  #spray(kind, { x, y, eye, angle }, count, speed) {
+    const from = { x: x + Math.cos(angle) * 0.8, y: y + Math.sin(angle) * 0.8, z: eye - 0.35 };
+    for (let bit = 0; bit < count; bit++) {
+      const at = this.#at;
+      this.add(kind, from, 0.1, 1, 0.1);
+      if (this.state[at] !== 1) continue;
+      const off = angle + (this.random() - 0.5) * 0.7;
+      const fast = speed * (0.4 + this.random() * 0.7);
+      this.speedX[at] = Math.cos(off) * fast;
+      this.speedY[at] = Math.sin(off) * fast;
+      this.speedZ[at] = (this.random() - 0.35) * 3;
     }
   }
 
@@ -242,6 +289,8 @@ export class Mess {
     this.#gush(dt, time);
     this.#moveParts(dt, time);
     this.pillars = this.pillars.filter(({ at }) => time - at < 3);
+    this.booms = this.booms.filter(({ at }) => time - at < 1);
+    this.shake = Math.max(0, this.shake - dt * 2.4);
     if (this.wantsMopping) this.#mop(player);
     this.wantsMopping = false;
     this.count = 0;
@@ -292,6 +341,10 @@ export class Mess {
 
   #land(at, room, bit) {
     if (room?.look.floor === 'fire' || !room) {
+      this.state[at] = 0;
+      return;
+    }
+    if (bit.melts) {
       this.state[at] = 0;
       return;
     }

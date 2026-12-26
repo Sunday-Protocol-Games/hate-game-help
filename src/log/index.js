@@ -1,7 +1,7 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { log as words, names } from '../../content/words.js';
+import { log as words, names, tools } from '../../content/words.js';
 import { angleBetween } from '../game/player.js';
 
 const STEPS_IN_METER = 1.3;
@@ -40,6 +40,11 @@ export class VisitorLog {
           `${capital(names[about.kind])} is about to do something, ${whereIs(about, player)}.`,
           time,
         );
+      if (name === 'staggered' || name === 'frozen')
+        this.#writeNow(
+          `${capital(names[about.kind])} ${name === 'frozen' ? 'is frozen' : 'is nearly finished'}, ${whereIs(about, player)}. The clipboard would do it.`,
+          time,
+        );
       if (name === 'blind')
         this.#writeNow(`${capital(names[about.kind])} can’t see for badges.`, time);
       if (name === 'served')
@@ -63,6 +68,7 @@ export class VisitorLog {
     const errand = game.errand;
     return {
       labels: player.labels,
+      paper: player.supplies.paper,
       busy: !errand,
       bell: player.bellWaits === 0,
       wantsCoffee: errand?.what === 'coffee',
@@ -88,10 +94,11 @@ export class VisitorLog {
     if (errand) {
       const what =
         {
-          printer: 'The badge printer is',
           coffee: 'The nearest coffee is',
           labels: 'The nearest labels are',
-        }[errand.what] ?? 'The next visitor is';
+          paper: 'The nearest paper is',
+          person: 'The next visitor is',
+        }[errand.what] ?? `The ${(tools[errand.what] ?? errand.what).toLowerCase()} is`;
       const way = game.wayOn();
       said.push(
         `${what} ${stepsTo(errand.to, player)} steps away as the crow flies. The way there starts ${side(offBy(way, player))}.`,
@@ -99,7 +106,10 @@ export class VisitorLog {
     }
     const seated = workers.filter(({ mood }) => mood === 'seated').length;
     if (seated) said.push(`${seated} in the waiting area.`);
-    said.push(`Patience, ${Math.ceil(player.patience)}. Labels, ${player.labels}.`);
+    const { paper } = player.supplies;
+    said.push(
+      `Patience, ${Math.ceil(player.patience)}. Labels, ${player.labels}.${paper ? ` Paper, ${paper}.` : ''}`,
+    );
     return said.join(' ');
   }
 }

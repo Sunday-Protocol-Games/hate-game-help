@@ -87,4 +87,177 @@ export const things = {
     art.oval(32, 27, 4, 3.4, '#c9ced6', LINE, 1.2);
     art.line('M21 48Q23 37 30 35', '#fff3cf', 2);
   },
+  shredder(art) {
+    art.path('M12 32H52L56 63H8Z', '#4a4a5c', LINE, 1.6);
+    art.path('M14 28H50L52 34H12Z', '#6e6e84', LINE, 1.4);
+    art.path('M18 30H46V32H18Z', '#0a0510');
+    for (let strip = 0; strip < 7; strip++)
+      art.line(`M${20 + strip * 4} 29V${20 + (strip % 3) * 2}`, '#fffdf2', 2.4);
+    art.path('M18 40H46V50H18Z', '#1c1420', '#8e96a3', 1.2);
+    art.words('SECRET', 32, 42, '#ff5a3a', 0.7);
+  },
+  rope(art) {
+    art.path('M18 60H46V63H18Z', '#8a6430', LINE, 1.2);
+    art.path('M29 26H35V60H29Z', '#e8c35a', LINE, 1.3);
+    art.oval(32, 23, 5, 5, '#ffe0a0', LINE, 1.3);
+    art.line('M33 30Q56 34 52 48T36 54', '#5e0f18', 6);
+    art.line('M33 30Q56 34 52 48T36 54', '#d8404c', 3.8);
+  },
+  tube(art) {
+    art.within({ x: 32, y: 48, turn: 1.35 }, () => {
+      art.path('M-8 -26H8V24H-8Z', '#c99a4c', LINE, 1.6);
+      art.line('M-4 -24V22', '#ffe9b0', 3);
+      art.path('M-10 -28H10V-20H-10ZM-10 8H10V14H-10Z', '#e8c35a', LINE, 1.3);
+    });
+  },
+  extinguisher(art) {
+    art.path('M22 63V32Q22 24 32 24T42 32V63Z', '#c8202c', LINE, 1.5);
+    art.line('M26 34V60', '#ff7a6a', 3);
+    art.path('M28 16H37V24H28Z', '#5d6470', LINE, 1.2);
+    art.line('M28 19Q16 20 17 36', LINE, 3.4);
+    art.path('M26 40H38V52H26Z', '#fffdf2', LINE, 0.9);
+  },
+  buffer(art) {
+    art.line('M46 8L36 38', LINE, 6);
+    art.line('M46 8L36 38', '#8e96a3', 3.6);
+    art.line('M40 8H54', '#2a2430', 5);
+    art.path('M12 52Q12 36 32 36T52 52Z', '#e8b83a', LINE, 1.6);
+    art.path('M8 52H56V56H8Z', '#5d6470', LINE, 1.2);
+    art.box(11, 56, 42, 7, '#a01f2c');
+  },
+  terms(art) {
+    art.path('M12 34H52V62H12Z', '#f6eedd', LINE, 1.4);
+    for (let row = 0; row < 5; row++)
+      art.line(`M17 ${42 + row * 4}H${46 - row * 2}`, '#8a8270', 1.4);
+    art.oval(32, 34, 21, 7, '#e6dabc', LINE, 1.4);
+    art.oval(32, 34, 9, 3, '#f6eedd', '#a8976c', 1);
+    for (const x of [6, 58]) art.line(`M${x} 26L${x < 32 ? x + 5 : x - 5} 30`, '#ffe07a', 2.4);
+    art.line('M32 14V22', '#ffe07a', 2.4);
+  },
+  code(art) {
+    art.path('M10 48H54V63H10Z', '#6b4a2c', LINE, 1.5);
+    art.path('M12 48Q12 38 32 40T52 48Z', '#a01f48', LINE, 1.3);
+    art.oval(32, 40, 10, 3.6, '#e8c35a', LINE, 1.2);
+    art.oval(32, 37, 5, 3.2, '#ff4a36', LINE, 1.1);
+    art.path('M14 46Q12 12 32 12T50 46Z', '#bfe6ff30', '#dff4ff', 1.5);
+    art.words('IN CASE', 32, 52, '#ffe0a0', 0.72);
+  },
+  paper(art) {
+    art.path('M8 40H56V62H8Z', '#c79b62', LINE, 1.6);
+    art.path('M11 34H53V42H11Z', '#fffdf2', LINE, 1.2);
+    art.line('M13 37H51M13 39.6H51', '#c8c0a8', 1);
+    art.path('M20 46H44V56H20Z', '#d8322b');
+    art.words('PAPER', 32, 48.4, '#fff3d8', 0.62);
+  },
+  mail(art) {
+    for (const [x, y] of [
+      [14, 44],
+      [26, 40],
+      [38, 44],
+    ]) {
+      art.path(
+        `M${x} ${y + 4}Q${x} ${y} ${x + 6} ${y}T${x + 12} ${y + 4}V62H${x}Z`,
+        '#c99a4c',
+        LINE,
+        1.3,
+      );
+      art.box(x + 2, y + 8, 8, 6, '#d8322b');
+    }
+  },
+  foam(art) {
+    art.path('M20 34H44V62H20Z', '#3f76c4', LINE, 1.5);
+    art.path('M26 26H38V34H26Z', '#d5dae1', LINE, 1.2);
+    art.words('FOAM', 32, 44, '#ffffff', 0.86);
+  },
+  charge(art) {
+    art.path('M14 34H50V62H14Z', '#2a2a3a', LINE, 1.6);
+    art.path('M18 28H26V34H18ZM38 28H46V34H38Z', '#c99a4c', LINE, 1.1);
+    art.path('M34 36L24 50H31L28 60L40 46H33Z', '#ffe05a');
+  },
+  /** Something for a rope to hold on to. */
+  post(art) {
+    art.path('M18 58H46V63H18Z', '#8a6430', LINE, 1.4);
+    art.path('M28 20H36V58H28Z', '#e8c35a', LINE, 1.4);
+    art.line('M30.4 22V56', '#fff3cf', 1.8);
+    art.oval(32, 14, 8, 8, '#ffd84a', LINE, 1.5);
+    art.oval(29.4, 11.4, 2.4, 2, '#fffbe0');
+    art.oval(32, 30, 7.4, 3, null, LINE, 3.6);
+    art.oval(32, 30, 7.4, 3, null, '#ffd84a', 2);
+  },
+  canister(art) {
+    art.path('M16 24Q16 16 32 16T48 24V48Q48 56 32 56T16 48Z', '#c99a4c', LINE, 2);
+    art.path('M16 30H48V42H16Z', '#d8322b', LINE, 1.4);
+    art.line('M21 22V50', '#ffe9b0', 3);
+    art.words('!', 32, 32, '#fff3d8', 1.2);
+  },
+  boom(art) {
+    art.oval(32, 34, 30, 28, '#e0481a');
+    for (let lump = 0; lump < 9; lump++)
+      art.oval(
+        32 + Math.cos(lump * 0.7) * 23,
+        34 + Math.sin(lump * 0.7) * 21,
+        8,
+        8,
+        lump % 2 ? '#ff7a22' : '#c8381a',
+      );
+    art.oval(32, 35, 21, 19, '#ffa02a');
+    art.oval(32, 36, 12, 11, '#fff0a8');
+  },
+  violation(art) {
+    art.path('M6 10H58V56H6Z', '#ffd84a', '#5a3a08', 2.6);
+    art.path('M10 14H54V26H10Z', '#c8202c');
+    art.words('NO', 32, 16, '#ffffff', 1.1);
+    art.path('M20 32L44 50M44 32L20 50', null, '#c8202c', 5);
+  },
+  /** Over Dale, so that nobody goes on shooting at him. */
+  lunch(art) {
+    art.path('M4 18H60V46H4Z', '#fffdf2', LINE, 2);
+    art.path('M4 18H60V25H4Z', '#3f9a4a');
+    art.words('AT LUNCH', 32, 31, '#1c1420', 0.95);
+    art.path('M28 46H36L32 54Z', '#fffdf2', LINE, 1.4);
+  },
+  /** Around somebody's head. */
+  dizzy(art) {
+    for (let star = 0; star < 5; star++) {
+      const [x, y] = [32 + Math.cos(star * 1.257) * 22, 34 + Math.sin(star * 1.257) * 9];
+      art.path(
+        `M${x} ${y - 7}L${x + 2} ${y - 2}H${x + 7}L${x + 3} ${y + 1}L${x + 4.6} ${y + 6}L${x} ${y + 3}L${x - 4.6} ${y + 6}L${x - 3} ${y + 1}L${x - 7} ${y - 2}H${x - 2}Z`,
+        '#ffe05a',
+        '#5a3a08',
+        1.2,
+      );
+    }
+  },
 };
+
+const ROMAN = [
+  '',
+  'I',
+  'II',
+  'III',
+  'IV',
+  'V',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+  'X',
+  'XI',
+  'XII',
+  'XIII',
+  'XIV',
+];
+
+/** One volume of the Tax Code, on its end. Number 0 is the index, and it's thicker. */
+export function volume(art, number) {
+  art.path('M8 4H50L58 9V63H8Z', '#2a0a12', '#0d0408', 1.6);
+  art.path('M50 6L57 10V60L50 62Z', '#f0e4c4', '#0d0408', 1);
+  for (let page = 0; page < 5; page++) art.line(`M${51.4 + page * 1.2} 8V61`, '#b8a878', 0.6);
+  art.path('M8 4H50V63H8Z', number ? '#7a1420' : '#1f3a6b', '#0d0408', 1.6);
+  for (const y of [9, 17, 50, 57]) art.box(8, y, 42, 2, '#e8c35a');
+  art.box(9, 5, 2.4, 57, '#ffffff30');
+  if (number) {
+    art.words('THE CODE', 29, 23, '#ffe0a0', 0.7);
+    art.words(ROMAN[number], 29, 34, '#ffe0a0', number === 8 || number === 13 ? 1.2 : 1.6);
+  } else art.words('INDEX', 29, 32, '#ffe0a0', 1.1);
+}

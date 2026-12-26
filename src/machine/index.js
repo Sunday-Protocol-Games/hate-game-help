@@ -2,9 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import level from '../../content/levels/lobby.js';
-import { appalled, bloodied, notices, served, tools } from '../../content/words.js';
+import {
+  appalled,
+  bloodied,
+  log as logged,
+  notices,
+  others,
+  served,
+  tools,
+} from '../../content/words.js';
 import { Game } from '../game/game.js';
-import { TICK, TICKS_PER_SECOND } from '../game/rules.js';
+import { CODE, SUPPLIES, TICK, TICKS_PER_SECOND, TOOL_NAMES } from '../game/rules.js';
 import { VisitorLog } from '../log/index.js';
 import { Mess } from '../mess/index.js';
 import { createPicture } from '../picture/index.js';
@@ -33,7 +41,7 @@ export class Machine {
   game = null;
   #parts;
   #hooks;
-  #sound = new Sound();
+  #sound = new Sound(Object.values(level.music));
   #soundWanted = true;
   #isRunning = false;
   #lastFrameAt = 0;
@@ -51,6 +59,7 @@ export class Machine {
     this.controls = new Controls(parts, {
       onPress: (control) => this.#press(control),
       isOn: () => this.#isRunning,
+      onCheat: () => this.#openTheCloset(),
       onMouseFreed: () => this.#isRunning && hooks.onPause(),
       signal: new AbortController().signal,
     });
@@ -108,6 +117,16 @@ export class Machine {
     if (this.#soundWanted && navigator.userActivation?.hasBeenActive) this.#sound.blip(name);
   }
 
+  /** Everything, for whoever knows the word. It's in the walkthrough. */
+  #openTheCloset() {
+    const { player } = this.game;
+    for (const tool of TOOL_NAMES) player.tools.add(tool);
+    for (const [name, { most }] of Object.entries(SUPPLIES)) player.supplies[name] = most;
+    this.#react({ name: 'supplies' });
+    this.log.write(logged.supplies);
+    this.#writeLog();
+  }
+
   #press(control) {
     if (control === 'log') {
       this.log.write(this.log.describe(this.game));
@@ -141,6 +160,7 @@ export class Machine {
     const message = isSaid ? this.#message.text : null;
     this.draw(game, mess, { calm: this.#calm.matches, message });
     setText(this.#parts.fire, tools[game.player.tool]);
+    setText(this.#parts.other, others[game.player.tool] ?? 'Nothing');
   }
 
   #tick() {
@@ -173,7 +193,7 @@ export class Machine {
     if (name === 'bothered') navigator.vibrate?.(40);
     if (notices[name] && name !== 'blind') this.#say(notices[name]);
     if (name !== 'served') return;
-    if (about.isDale) this.#say(notices.daleDown);
+    if (about.isDale) this.#say(about.timesDown < 3 ? notices.daleDown : notices.daleDone);
     else this.#say(served[(game.served - 1) % served.length]);
     if (mess.interference) {
       this.#sound.effect('choir');
@@ -207,9 +227,15 @@ export class Machine {
   }
 }
 
-function tuneFor({ stage, isOver }) {
+function tuneFor({ stage, isOver, level, tools: { codeAt }, time }) {
   if (stage === 'quiet' || isOver) return 'lobby';
-  return stage === 'dale' ? 'dale' : 'work';
+  // Nobody plays while the Tax Code is coming down. Then they start again from the top.
+  if (
+    codeAt !== null &&
+    time - codeAt < CODE.waits + CODE.volumes * CODE.every + CODE.indexWaits + 1
+  )
+    return null;
+  return level.music[stage === 'dale' ? 'dale' : 'crew'];
 }
 
 /** Writing the same text again would make some screen readers say it again. */

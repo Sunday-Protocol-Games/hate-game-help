@@ -1,6 +1,8 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
+import { TOOL_KEYS } from '../game/rules.js';
+
 // Every way to say the same few things: keys, a mouse, a stick on the screen, and two buttons.
 
 const HELD = {
@@ -18,9 +20,11 @@ const HELD = {
   shift: 'run',
   t: 'face', // turns you to the nearest person
   g: 'way', // turns you to the way on
+  f: 'other', // the tool's second use
 };
-const PRESSED = { q: 'next', l: 'log', o: 'options', escape: 'options' };
-const TOOL_KEYS = ['clipboard', 'printer', 'bell', 'mop'];
+const PRESSED = { q: 'next', b: 'bell', l: 'log', o: 'options', escape: 'options' };
+const CHEAT = 'supplies';
+const WHEEL_WAITS = 90; // milliseconds, because one push of a wheel is often reported as several
 // With Shift held, a 1 is a ! and a comma is a <. The place of the key on the board doesn't change.
 const PLACES = { Comma: ',', Period: '.' };
 
@@ -43,13 +47,21 @@ export class Controls {
   #thumb = false;
   #isAtEdge = false;
 
-  constructor({ screen, stick, knob, fire, second }, { onPress, isOn, onMouseFreed, signal }) {
-    Object.assign(this, { screen, stick, knob, onPress, isOn, signal });
+  #wheel = 0;
+  #wheeledAt = 0;
+  #typed = '';
+
+  constructor(
+    { screen, stick, knob, fire, second, other },
+    { onPress, isOn, onMouseFreed, onCheat, signal },
+  ) {
+    Object.assign(this, { screen, stick, knob, onPress, isOn, onCheat, signal });
     this.#listenToKeys();
     this.#listenToMouse(onMouseFreed);
     this.#listenToStick();
     this.#listenToButton(fire, 'fire');
     this.#listenToButton(second, 'next');
+    this.#listenToButton(other, 'other');
   }
 
   get #mouseTurns() {
@@ -66,7 +78,9 @@ export class Controls {
       look: this.#look,
       run: Boolean(down('run')) || (Math.hypot(this.#lean.x, this.#lean.y) > 0 && this.#isAtEdge),
       fire: Boolean(down('fire')),
-      next: Boolean(this.#tapped.next),
+      other: Boolean(down('other')),
+      bell: Boolean(this.#tapped.bell),
+      next: this.#wheel || (this.#tapped.next ? 1 : 0),
       tool: this.#tool,
       forgiving: this.#thumb ? THUMB_AIM : 0,
       face: Boolean(down('face')),
@@ -75,6 +89,7 @@ export class Controls {
     this.#tapped = {};
     this.#tool = null;
     this.#look = 0;
+    this.#wheel = 0;
     return keys;
   }
 
@@ -111,7 +126,9 @@ export class Controls {
       // On a button or a link, the space bar and the enter key already have a job.
       if ((key === ' ' || key === 'enter') && event.target.closest?.('button, a')) return;
       const control = HELD[key] ?? PRESSED[key];
-      const tool = TOOL_KEYS[Number(event.code.replace('Digit', '')) - 1];
+      this.#listenForCheats(key);
+      const digit = Number(event.code.replace('Digit', ''));
+      const tool = TOOL_KEYS[(digit + 9) % 10];
       if (tool) this.#tool = tool;
       if (!control) return;
       event.preventDefault();
@@ -126,6 +143,11 @@ export class Controls {
     this.#on(window, ['blur'], () => this.release());
   }
 
+  #listenForCheats(key) {
+    this.#typed = (this.#typed + key).slice(-CHEAT.length);
+    if (this.#typed === CHEAT) this.onCheat();
+  }
+
   /** A click on the glass lets the mouse turn him, until Escape. */
   #listenToMouse(onMouseFreed) {
     const { screen } = this;
@@ -136,13 +158,20 @@ export class Controls {
         return;
       }
       if (event.button === 0) this.#press('fire');
-      if (event.button === 2) this.#press('next');
+      if (event.button === 2) this.#press('other');
     });
     this.#on(document, ['pointerlockchange'], () => {
       if (!this.#mouseTurns) onMouseFreed();
     });
     this.#on(window, ['pointerup', 'pointercancel'], (event) => {
-      if (event.target === screen) this.#held.fire = false;
+      if (event.target !== screen) return;
+      if (event.button !== 2) this.#held.fire = false;
+      if (event.button !== 0) this.#held.other = false;
+    });
+    this.#on(window, ['wheel'], (event) => {
+      if (!this.#mouseTurns || event.timeStamp - this.#wheeledAt < WHEEL_WAITS) return;
+      this.#wheeledAt = event.timeStamp;
+      this.#wheel = Math.sign(event.deltaY);
     });
     this.#on(window, ['mousemove'], (event) => {
       if (this.#mouseTurns) this.#look += event.movementX * MOUSE_TURN;

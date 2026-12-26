@@ -33,6 +33,11 @@ export class Sound {
   #step = 0;
   #nextStepAt = 0;
 
+  /** `names` are the songs of this floor: the band only learns what it's going to play. */
+  constructor(names) {
+    this.names = names;
+  }
+
   start() {
     if (!this.#makeChip()) return;
     void this.#chip.audio.resume();
@@ -47,7 +52,7 @@ export class Sound {
     if (!this.#chip && AudioContext) {
       this.#chip = new Chip(AudioContext);
       this.#band = new Band(this.#chip.audio, this.#chip.audio.destination);
-      void this.#band.prepare(Object.values(songs));
+      void this.#band.prepare(this.names.map((name) => songs[name]));
     }
     return this.#chip;
   }

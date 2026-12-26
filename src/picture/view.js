@@ -3,10 +3,11 @@
 
 import { hands } from '../../content/art/hands.js';
 import { helper, parts, person, pillar } from '../../content/art/people.js';
-import { things } from '../../content/art/things.js';
+import { things, volume } from '../../content/art/things.js';
 import { ceilings, floors, sign, walls } from '../../content/art/walls.js';
 import { KIND_LIST } from '../mess/index.js';
 import { angleBetween } from '../game/player.js';
+import { PEOPLE, SCROLL } from '../game/rules.js';
 import { Caster, VIEW_HEIGHT } from './caster.js';
 import { Lighting } from './lighting.js';
 import { ink, WIDTH, withGlow } from './pen.js';
@@ -17,6 +18,21 @@ const FINER = 2; // squares in the building for each one that its artist thinks 
 const STRIDE = 0.7;
 const BOB = 6;
 const HAND = 1.55;
+/** How long each is seen being used, in seconds. */
+const USED_FOR = {
+  clipboard: 0.16,
+  printer: 0.06,
+  shredder: 0.16,
+  rope: 0.3,
+  tube: 0.14,
+  extinguisher: 0.12,
+  buffer: 0.1,
+  terms: 0.5,
+  code: 0.6,
+  bell: 0.16,
+  mop: 0.14,
+};
+const CENTERED = ['shredder', 'tube', 'buffer', 'terms', 'code'];
 const PILLAR_FOR = 2.2;
 const SIZES = {
   coffee: 0.5,
@@ -26,7 +42,29 @@ const SIZES = {
   cooler: 1.5,
   brazier: 1.9,
   lamp: 0.6,
+  shredder: 0.9,
+  rope: 1,
+  tube: 0.9,
+  extinguisher: 0.8,
+  buffer: 1.1,
+  terms: 0.8,
+  code: 1,
+  paper: 0.5,
+  mail: 0.5,
+  foam: 0.5,
+  charge: 0.5,
+  nail: 0.34,
+  estimate: 0.5,
+  violation: 0.55,
 };
+const VOLUME = 2.7;
+const SINKS = 1.4;
+const BOOM_FOR = 0.45;
+const RED = ink('#c8303c');
+const SHEET = ['#d9ceb2', '#cfc3a4', '#b3a582'].map(ink);
+const COLD = [0.6, 0.95, 1.5];
+const FAINT = [1.45, 1.25, 0.7];
+const PERSON_SQUARES = 32; // to a meter
 const BADGE_SPOTS = 14;
 const BADGE = { paper: ink('#fffdf2'), top: ink('#3f76c4'), ink: ink('#2a2430') };
 const TOO_NEAR = 0.8; // meters; whoever is nearer than this would be the whole picture
@@ -71,10 +109,25 @@ function inFirelight(draw, width = 64, height = 64) {
   };
 }
 
+/** Dust and scratches, only where something is already drawn. It's what keeps them from being toys. */
+function grime(art) {
+  const { canvas } = art;
+  canvas.save();
+  canvas.globalCompositeOperation = 'source-atop';
+  art.specks(420, '#1a0a1450', 1.5);
+  art.specks(160, '#ffffff38', 1.4);
+  canvas.restore();
+}
+
 const people = createAlbum((name) => {
   const [kind, pose, wrong] = name.split(':');
-  const draw = (art) => person(art, kind, pose, Boolean(wrong));
-  return toSquares(64, 64, inFirelight(draw), { scale: kind === 'dale' ? 3 : 2.4 });
+  const draw = (art) => {
+    person(art, kind, pose, Boolean(wrong));
+    grime(art);
+  };
+  // As many squares to a meter for everybody, and few enough to count.
+  const scale = (PEOPLE[kind].size * PERSON_SQUARES) / 64;
+  return toSquares(64, 64, inFirelight(draw), { scale, seed: 3, shades: 20 });
 });
 const pieces = createAlbum((name) => {
   const [part, kind] = name.split(':');
@@ -85,9 +138,11 @@ const pieces = createAlbum((name) => {
     { scale: 1.6 },
   );
 });
-const standing = createAlbum((name) =>
-  withGlow(toSquares(64, 64, inFirelight(things[name]), { scale: 1.6 })),
-);
+const standing = createAlbum((name) => {
+  const [kind, number] = name.split(':');
+  const draw = kind === 'volume' ? (art) => volume(art, Number(number)) : things[kind];
+  return withGlow(toSquares(64, 64, inFirelight(draw), { scale: 1.2, shades: 16 }));
+});
 const held = createAlbum((name) => {
   const [tool, used] = name.split(':');
   return toSquares(
@@ -115,7 +170,15 @@ export class View {
 
   draw(game, mess, { calm }) {
     const { player, plan, time } = game;
-    const eye = { x: player.x, y: player.y, z: player.eye, angle: player.angle, room: player.room };
+    // Whatever is heavy enough can be felt through the floor.
+    const shaken = calm ? 0 : Math.sin(time * 47) * mess.shake * 0.06;
+    const eye = {
+      x: player.x,
+      y: player.y,
+      z: player.eye + shaken,
+      angle: player.angle,
+      room: player.room,
+    };
     this.#light(game, mess);
     this.#hangSigns(plan);
     this.caster.draw(plan, eye, {
@@ -124,6 +187,7 @@ export class View {
       slide: calm ? 0 : time * 7,
     });
     this.#drawEverybody(game, mess, eye);
+    this.#drawTools(game, eye);
     this.#drawMess(game, mess, eye);
     this.#drawPillars(mess, time, eye, calm);
     this.#drawHand(player, calm);
@@ -156,7 +220,14 @@ export class View {
       color: [1, 0.75, 0.45],
       power: 0.6,
     }));
-    this.lighting.update(lamps, [...pillars, ...flying]);
+    const booms = mess.booms.map(({ x, y, at }) => ({
+      x,
+      y,
+      reach: 6,
+      color: [1, 0.55, 0.2],
+      power: 0.9 * Math.max(0, 1 - (time - at) / BOOM_FOR),
+    }));
+    this.lighting.update(lamps, [...pillars, ...flying, ...booms]);
   }
 
   #hangSigns({ lines }) {
@@ -204,14 +275,55 @@ export class View {
         y,
         z: z - 0.2,
         picture: standing(kind),
-        size: kind === 'nail' ? 0.34 : 0.5,
+        size: SIZES[kind],
         bright: 256,
       });
+    for (const { x, y, z } of game.posts) add({ x, y, z, picture: standing('post'), size: 1.15 });
+    for (const { x, y, z } of game.tools.canisters)
+      add({ x, y, z: z - 0.17, picture: standing('canister'), size: 0.36, bright: 230 });
+    // They're heavy enough to go some way into the floor, and then you can see over them.
+    for (const { x, y, z, number, hasLanded } of game.tools.volumes)
+      add({
+        x,
+        y,
+        z: hasLanded ? z - SINKS : z,
+        picture: standing(`volume:${number}`),
+        size: VOLUME,
+      });
+    for (const { x, y, z, at } of mess.booms) {
+      const age = (time - at) / BOOM_FOR;
+      const size = 1.2 + age * 2.6;
+      if (age < 1)
+        add({ x, y, z: z - size / 2, picture: standing('boom'), size, glow: 0.95 * (1 - age) });
+    }
     for (const { x, y, z, kind, size, isScattered } of remains)
       if (!isScattered) add({ x, y, z, size, picture: people(`${kind}:down`) });
     for (const worker of workers) {
       const isRemains = worker.remains && worker.mood === 'down';
-      if (!worker.isApart && !isRemains) add(this.#person(worker, eye, time));
+      if (worker.isApart || isRemains) continue;
+      const one = this.#person(worker, eye, time);
+      add(one);
+      if (worker.isDale && worker.mood === 'seated')
+        add({
+          x: one.x,
+          y: one.y,
+          z: one.z + 1.85,
+          picture: standing('lunch'),
+          size: 1,
+          bright: 240,
+        });
+      if (worker.mood !== 'staggered') continue;
+      const nearer = {
+        x: worker.x + (eye.x - worker.x) * 0.02,
+        y: worker.y + (eye.y - worker.y) * 0.02,
+      };
+      add({
+        ...nearer,
+        z: one.z + worker.size * 0.86,
+        picture: standing('dizzy'),
+        size: 0.8,
+        bright: 256,
+      });
     }
     for (const { x, y, z, part, about, turn } of mess.parts)
       add({
@@ -233,10 +345,15 @@ export class View {
   }
 
   #person(worker, eye, time) {
-    const { x, y, z, kind, mood, size, walked, isWrong } = worker;
+    const { x, y, kind, mood, size, walked, isWrong, floats = 0 } = worker;
+    // Whatever flies goes up and down a little, unless it has been stopped.
+    const isUp = floats && !['down', 'seated'].includes(mood);
+    const z =
+      worker.z + (isUp ? floats + (mood === 'frozen' ? 0 : Math.sin(time * 2.4 + x) * 0.1) : 0);
     const toEye = Math.atan2(eye.y - y, eye.x - x);
     const isAway = Math.abs(angleBetween(worker.angle, toEye)) > 1.75;
-    const foot = Math.floor(walked / STRIDE) % 2 ? 'left' : 'right';
+    const beat = floats ? time * 5 : walked / STRIDE;
+    const foot = Math.floor(beat) % 2 ? 'left' : 'right';
     let pose =
       {
         waiting: 'stand',
@@ -246,6 +363,8 @@ export class View {
         down: 'down',
         seated: 'sit',
         fixing: 'reach',
+        frozen: 'flinch',
+        staggered: 'flinch',
       }[mood] ?? foot;
     if (mood === 'blind') pose = Math.floor(time * 2) % 2 ? 'flinch' : foot;
     if (isAway && !['down', 'seated'].includes(mood))
@@ -256,6 +375,7 @@ export class View {
       z,
       size,
       picture: people(`${kind}:${pose}${isWrong ? ':wrong' : ''}`),
+      tint: mood === 'frozen' || worker.chill > 3 ? COLD : mood === 'staggered' ? FAINT : null,
       badges: mood === 'down' ? 0 : worker.badges,
       isAway,
     };
@@ -282,6 +402,43 @@ export class View {
           const isInk =
             down > 0.55 && down < 0.8 && over > 0.15 && over < 0.85 && Math.floor(over * 11) % 3;
           pen.memory[square] = down < 0.36 ? BADGE.top : isInk ? BADGE.ink : BADGE.paper;
+        }
+      }
+    }
+  }
+
+  /** Ropes, and a very long document. */
+  #drawTools({ tools, player, plan }, eye) {
+    const thread = (from, to, size) => {
+      const far = Math.hypot(to.x - from.x, to.y - from.y);
+      const knots = Math.max(1, Math.ceil(far / 0.09));
+      for (let knot = 0; knot <= knots; knot++) {
+        const [x, y, z] = ['x', 'y', 'z'].map(
+          (way) => from[way] + ((to[way] - from[way]) * knot) / knots,
+        );
+        this.caster.drawBit(eye, x, y, z, size, RED, false, false);
+      }
+    };
+    for (const { ends, z } of tools.ropes) thread({ ...ends[0], z }, { ...ends[1], z }, 0.1);
+    if (tools.line) {
+      const { to } = tools.line;
+      const side = player.angle + Math.PI / 2;
+      const hand = {
+        x: player.x + Math.cos(side) * 0.3,
+        y: player.y + Math.sin(side) * 0.3,
+        z: player.eye - 0.4,
+      };
+      thread(hand, { x: to.x, y: to.y, z: to.chest?.z ?? to.z + 0.8 }, 0.08);
+    }
+    for (const { x, y, angle, far } of tools.scrolls) {
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      for (let ahead = 0.6; ahead < Math.min(far, SCROLL.long); ahead += 0.4) {
+        for (let beside = -SCROLL.wide / 2; beside <= SCROLL.wide / 2; beside += 0.4) {
+          const at = { x: x + cos * ahead - sin * beside, y: y + sin * ahead + cos * beside };
+          const room = plan.roomAt(at.x, at.y);
+          if (!room || room.look.floor === 'fire') continue;
+          const row = Math.round(ahead / 0.4) % 3;
+          this.caster.drawBit(eye, at.x, at.y, room.floor + 0.02, 0.44, SHEET[row], true, false);
         }
       }
     }
@@ -316,10 +473,20 @@ export class View {
   }
 
   #drawHand(player, calm) {
-    const picture = held(player.used < 0.14 ? `${player.tool}:used` : player.tool);
+    const picture = held(player.used < USED_FOR[player.tool] ? `${player.tool}:used` : player.tool);
+    const raised = player.guardedFor ? Math.min(1, player.guardedFor / 0.1) : 0;
     const swing = calm ? 0 : BOB;
-    const x = WIDTH / 2 - picture.width / 2 + 62 + Math.sin(player.walked * 2) * swing;
-    const y = VIEW_HEIGHT - picture.height + 14 + Math.abs(Math.cos(player.walked * 2)) * swing;
+    const x =
+      WIDTH / 2 -
+      picture.width / 2 +
+      62 * (1 - raised) * (CENTERED.includes(player.tool) ? 0 : 1) +
+      Math.sin(player.walked * 2) * swing;
+    const y =
+      VIEW_HEIGHT -
+      picture.height +
+      14 +
+      Math.abs(Math.cos(player.walked * 2)) * swing -
+      raised * 26;
     this.pen.picture(picture, x, y);
   }
 
