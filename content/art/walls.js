@@ -69,6 +69,44 @@ export const walls = {
     }
     art.box(0, 125, 64, 3, '#15111b');
   },
+  /** Tiles, up to where a hand can reach, in the green that's supposed to keep people calm. */
+  tiles(art) {
+    blocks(art, ROWS, ['#4d4a50', '#575458', '#45434a', '#5d5a60'], '#17131f');
+    art.box(0, 66, 64, 62, '#1c2622');
+    for (let y = 70; y < 122; y += 8)
+      for (let x = 0; x < 64; x += 8) {
+        const color = ['#5c7a66', '#64846f', '#54705e', '#6d8c76'][Math.floor(art.random() * 4)];
+        art.box(x + 0.5, y + 0.5, 7, 7, color);
+        art.box(x + 0.8, y + 0.8, 6.2, 0.9, '#ffffff38');
+      }
+    art.box(0, 66, 64, 4, '#a87632');
+    art.box(0, 66, 64, 1, '#f0c878');
+    art.box(0, 122, 64, 6, '#2a2028');
+    art.line('M18 82L23 90L20 97', '#22302a', 0.9);
+    art.specks(200, '#00000038', 0.8, 64, 128);
+  },
+  /** For people who are important, and have been told so for some time. */
+  velvet(art) {
+    art.box(0, 0, 64, 128, '#4a0f22');
+    for (let x = 0; x < 64; x += 8) {
+      art.box(x, 0, 3, 128, '#5f1730');
+      art.box(x + 3, 0, 1, 128, '#7c2440');
+      art.box(x + 6.4, 0, 1.6, 128, '#2c0814');
+    }
+    for (const y of [20, 62])
+      for (const x of [16, 48])
+        art.path(
+          `M${x} ${y - 9}L${x + 6} ${y}L${x} ${y + 9}L${x - 6} ${y}Z`,
+          '#8a5a2a',
+          '#e8c35a',
+          0.9,
+        );
+    art.box(0, 92, 64, 36, '#2a1016');
+    art.box(0, 90, 64, 3, '#a87632');
+    art.box(0, 90, 64, 0.9, '#f0c878');
+    for (const x of [4, 36]) art.path(`M${x} 98H${x + 24}V122H${x}Z`, '#3a161f', '#7a4a24', 1.2);
+    art.specks(300, '#00000040', 0.9, 64, 128);
+  },
   rock(art) {
     art.fade(0, 0, 64, 128, '#1d1424', '#3a2030');
     for (let stone = 0; stone < 40; stone++) {
@@ -187,6 +225,16 @@ export const floors = {
       '#3a2410',
       0.6,
     );
+  },
+  lino(art) {
+    for (let y = 0; y < 64; y += 16)
+      for (let x = 0; x < 64; x += 16) {
+        art.box(x, y, 16, 16, (x + y) % 32 ? '#6a7268' : '#3c4742');
+        art.box(x, y, 16, 0.7, '#ffffff1c');
+      }
+    art.path('M6 40Q20 30 36 37T60 30', null, '#1a181c55', 2);
+    art.specks(420, '#00000040', 0.9);
+    art.specks(160, '#ffffff20', 0.8);
   },
   rug(art) {
     art.box(0, 0, 64, 64, '#6d1420');

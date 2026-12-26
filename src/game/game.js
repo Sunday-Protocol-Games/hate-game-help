@@ -5,10 +5,12 @@ import { Plan } from '../world/plan.js';
 import { Ways } from '../world/ways.js';
 import { angleBetween, Player } from './player.js';
 import {
+  FIRES,
   FIXES,
   GUARD,
   MORNINGS,
   PLAYER,
+  DRIES_IN,
   SCALDED,
   STAGGERS,
   SUPPLIES,
@@ -25,6 +27,8 @@ const DOOR_OPENS = 4; // meters a second
 const PICKS_UP = 0.9;
 const FLOOD_EVERY = 0.3;
 const WAKES_WITHIN = 9; // meters, if they can see you
+const CALLS_WITHIN = 1.7; // meters from a NOW SERVING sign
+const PLATE_RISES = 1.9; // meters a second
 const DROPS = ['coffee', 'paper', 'labels', 'charge'];
 
 /**
@@ -43,7 +47,11 @@ export class Game {
   served = 0;
   isOnBreak = false;
   remains = []; // what's left of the crew, where each of them stopped
-  lamps = { lobby: 1 };
+  lamps = {}; // how bright each lamp with a name is, and how bright it should be: `wanted`
+  wanted = {};
+  fires = []; // on the floor
+  called = 0; // numbers, on a floor that has them
+  changes = 0; // how often a wall has come down, for whoever draws the light
   busy;
   harmless = false; // nobody hits back
   helpful = false; // the aim helps
@@ -55,19 +63,68 @@ export class Game {
   #floodAt = 0;
   #aim = { person: null, way: null };
 
-  constructor(level, { seed = 7, busy = 'quiet' } = {}) {
+  #burnsAt = 0;
+  #driesAt = 0;
+
+  /** `kit` is what the demon has when he comes out of the elevator: see `packUp`. */
+  constructor(level, { seed = 7, busy = 'quiet', kit } = {}) {
     this.level = level;
     this.busy = busy;
     this.#seed = seed;
     this.plan = new Plan(level);
     this.ways = new Ways(this.plan);
     this.player = new Player(level.start, this.plan);
-    this.things = level.things.map((thing) => ({ ...thing, z: this.#shelf(thing) }));
+    this.player.unpack(kit);
+    this.player.unpack(level.kit);
+    // A second rope would be no use to anybody.
+    const isSpare = ({ kind, tool }) => tool && !TOOLS[kind].runsOn && this.player.tools.has(kind);
+    this.things = level.things
+      .filter((thing) => !isSpare(thing))
+      .map((thing) => ({ ...thing, z: this.#shelf(thing) }));
+    this.callers = (level.callers ?? []).map((one) => ({
+      ...one,
+      z: this.#shelf(one),
+      isCalled: false,
+    }));
+    for (const { lamp } of level.lights) if (lamp) this.lamps[lamp] = this.wanted[lamp] = 1;
     this.posts = (level.posts ?? []).map((post) => ({ ...post, z: this.#shelf(post) }));
-    this.dale = new Worker({ kind: 'dale', ...level.dale }, this);
+    this.dale = level.dale ? new Worker({ kind: 'dale', ...level.dale }, this) : null;
     this.tools = new Toolbox(this);
     this.safe = { ...level.start };
     this.toPlayer = this.ways.flood(this.player);
+    if (!level.dale) this.#findTheCrew(kit);
+  }
+
+  /** What goes down in the elevator with him. */
+  packUp() {
+    const { player, tools } = this;
+    return {
+      tools: [...player.tools],
+      supplies: { ...player.supplies },
+      patience: player.patience,
+      tool: player.tool,
+      hasHardcover: player.hasHardcover,
+      hasCrackedTheDesk: player.hasCrackedTheDesk,
+      cameThrough: tools.volumes.length > 0, // the floor, that is
+    };
+  }
+
+  /** On a floor without Dale, they're all here from the start. */
+  #findTheCrew(kit) {
+    this.stage = 'after';
+    this.#bring(this.level.later, false);
+    // The Tax Code is so heavy that it goes through.
+    if (kit?.cameThrough) this.tools.landOn(this.workers.slice(0, 4));
+  }
+
+  /** As many of them as the morning has. */
+  #bring(crew, isAwake) {
+    for (const one of crew.slice(0, Math.ceil(crew.length * this.morning.later))) {
+      const worker = new Worker(one, this);
+      if (isAwake) worker.begin();
+      this.workers.push(worker);
+      if (this.tools.codeAt !== null) worker.crush();
+    }
   }
 
   get morning() {
@@ -122,7 +179,9 @@ export class Game {
     for (const worker of this.workers) worker.step(TICK);
     this.tools.step();
     this.#wakeCrew();
+    this.#callNumbers();
     this.#mindTheLake();
+    this.#burn();
     this.#moveShots();
     this.#moveDoors();
     this.#lightLamps();
@@ -132,6 +191,7 @@ export class Game {
   // What happens, and when.
 
   #tellTheStory() {
+    if (!this.dale) return;
     if (this.stage === 'quiet' && this.time > KICKS_AT) {
       this.stage = 'kicked';
       this.plan.room('the gate').opening = true;
@@ -167,6 +227,50 @@ export class Game {
     }
   }
 
+  /** Now serving. A piece of the bridge comes up, and somebody has heard. */
+  #callNumbers() {
+    const { player } = this;
+    for (const caller of this.callers) {
+      if (caller.isCalled || farFrom(caller, player) > CALLS_WITHIN) continue;
+      caller.isCalled = true;
+      const [plate] = this.plan.rooms.filter(({ kind, isUp }) => kind === 'plate' && !isUp);
+      plate.isUp = true;
+      caller.number = ++this.called;
+      if (caller.dims) this.wanted[caller.dims] = 0.12;
+      this.tell('called', caller);
+      this.#bring(caller.brings, true);
+      if (this.called < this.callers.length) continue;
+      this.#bring(this.level.lastCall, true);
+      this.tell('allCalled');
+    }
+  }
+
+  /** A fire on the floor. If there are too many, the oldest has burned long enough. */
+  light({ x, y }) {
+    const room = this.plan.roomAt(x, y);
+    if (!room || isLake(room) || room.kind === 'solid') return;
+    // One fire is enough for any place. It only burns longer.
+    const same = this.fires.find((one) => farFrom(one, { x, y }) < FIRES.wide);
+    if (same) {
+      same.until = this.time + FIRES.lasts;
+      return;
+    }
+    const fire = { x, y, z: room.floor, until: this.time + FIRES.lasts };
+    this.fires = [...this.fires, fire].slice(-FIRES.most);
+  }
+
+  #burn() {
+    const { player, time } = this;
+    this.fires = this.fires.filter(({ until }) => time < until);
+    if (time < this.#burnsAt || player.isInTheAir) return;
+    const fire = this.fires.find(
+      (one) => farFrom(one, player) < FIRES.wide && Math.abs(one.z - player.z) < 0.6,
+    );
+    if (!fire) return;
+    this.#burnsAt = time + FIRES.every;
+    this.bother(FIRES.harm, { ...fire, isFire: true });
+  }
+
   /** It's rather a nice lake, and nobody is meant to be in it. */
   #mindTheLake() {
     const { player } = this;
@@ -175,8 +279,11 @@ export class Game {
       Object.assign(player, { x: this.safe.x, y: this.safe.y, pushX: 0, pushY: 0, speedZ: 0 });
       player.room = this.plan.roomAt(player.x, player.y);
       player.z = player.room.floor;
-      if (!this.harmless) player.patience = Math.max(1, player.patience - SCALDED);
-      this.tell('scalded');
+      const { pit } = this.level;
+      if (!this.harmless && this.time > this.#driesAt)
+        player.patience = Math.max(1, player.patience - (pit ? pit.harm : SCALDED));
+      this.#driesAt = this.time + DRIES_IN;
+      this.tell(pit ? 'fellIn' : 'scalded');
     } else if (!player.isInTheAir && this.ways.isOpen(player))
       this.safe = { x: player.x, y: player.y };
     for (const worker of this.workers)
@@ -201,19 +308,12 @@ export class Game {
   whileHeIsInThere(dale) {
     const fix = FIXES[dale.timesDown - 1];
     this.tell(fix, dale);
-    if (fix === 'lights') this.dimmed = true;
+    if (fix === 'lights') this.wanted.lobby = 0.25;
     // The Tax Code can send him straight to lunch, and there has to be a way on then too.
     if (fix === 'wall' || fix === 'lunch') this.plan.room('the hole in the wall').opening = true;
     if (fix === 'lunch') {
       this.stage = 'after';
-      for (const one of this.level.later.slice(
-        0,
-        Math.ceil(this.level.later.length * this.morning.later),
-      )) {
-        const worker = new Worker(one, this);
-        this.workers.push(worker);
-        if (this.tools.codeAt !== null) worker.crush();
-      }
+      this.#bring(this.level.later, false);
       this.tell('after');
     } else this.#sendCrew(dale.timesDown);
     return fix;
@@ -270,20 +370,29 @@ export class Game {
       const more = this.#closest('labels') ?? this.#closest('paper');
       if (more) return { what: more.kind, to: more };
     }
-    const busy = this.workers.filter(({ isBusy }) => isBusy);
+    // Not whoever is on an island, or up on something. They can be seen, and that's all.
+    const busy = this.workers.filter((one) => one.isBusy && this.#canGetTo(one));
     const [first] = busy.sort((a, b) => farFrom(player, a) - farFrom(player, b));
     if (first) return { what: 'person', to: first };
     if (this.stage !== 'after') return null;
     const waiting = this.workers.filter((one) => one.mood === 'waiting' && one.holdsTheLift);
     const inTheWay = waiting.sort((a, b) => farFrom(player, a) - farFrom(player, b))[0];
     if (inTheWay) return { what: 'person', to: inTheWay };
+    const [caller] = this.callers
+      .filter((one) => !one.isCalled)
+      .sort((a, b) => this.#stepsTo(a) - this.#stepsTo(b));
+    if (caller) return { what: 'number', to: caller };
     return { what: 'elevator', to: this.level.elevator };
   }
 
   /** On foot, that is, and without going through a door that Dale has a chair against. */
   #canGetTo({ x, y, needsRope, isPastTheCloset }) {
     if (needsRope || (isPastTheCloset && this.stage !== 'after')) return false;
-    return this.toPlayer[this.ways.cellAt(x, y)] >= 0;
+    return this.#stepsTo({ x, y }) >= 0;
+  }
+
+  #stepsTo({ x, y }) {
+    return this.toPlayer[this.ways.cellAt(x, y)] ?? -1;
   }
 
   #closest(kind) {
@@ -313,6 +422,7 @@ export class Game {
         player.patience = Math.min(PLAYER.patience, player.patience + PLAYER.coffee);
         this.coffees++;
       }
+      if (thing.kind === 'hardcover') player.hasHardcover = true;
       if (thing.tool) player.take(thing.kind);
       else if (SUPPLIES[thing.kind]) {
         if (player.supplies[thing.kind] >= SUPPLIES[thing.kind].most) return true;
@@ -371,10 +481,12 @@ export class Game {
   /** A burst from the extinguisher takes whatever is flying at him out of the air. */
   putOut(reach) {
     const { player } = this;
-    this.shots = this.shots.filter((shot) => {
-      const off = angleBetween(player.angle, Math.atan2(shot.y - player.y, shot.x - player.x));
-      return shot.isOurs || farFrom(player, shot) > reach || Math.abs(off) > 0.4;
-    });
+    const isMissed = (one) => {
+      const off = angleBetween(player.angle, Math.atan2(one.y - player.y, one.x - player.x));
+      return one.isOurs || farFrom(player, one) > reach || Math.abs(off) > 0.4;
+    };
+    this.shots = this.shots.filter(isMissed);
+    this.fires = this.fires.filter(isMissed);
   }
 
   inFront(reach, cone) {
@@ -394,7 +506,7 @@ export class Game {
   /** Nothing can be done to somebody who is at lunch, so say so, now and then. */
   mindHisLunch() {
     const { dale, player } = this;
-    if (dale.mood !== 'seated' || this.time < this.#saidLunchAt + SAYS_LUNCH_EVERY) return;
+    if (dale?.mood !== 'seated' || this.time < this.#saidLunchAt + SAYS_LUNCH_EVERY) return;
     const off = angleBetween(player.angle, Math.atan2(dale.y - player.y, dale.x - player.x));
     if (farFrom(dale, player) > 12 || Math.abs(off) > 0.25) return;
     this.#saidLunchAt = this.time;
@@ -406,7 +518,13 @@ export class Game {
     const { player } = this;
     if (this.isOver || this.harmless) return;
     const from = Math.atan2(by.y - player.y, by.x - player.x);
-    if (player.guardedFor && Math.abs(angleBetween(player.angle, from)) < GUARD.wide) {
+    if (player.hasHardcover) {
+      player.hasHardcover = false;
+      this.tell('stopped');
+      return;
+    }
+    const isMet = player.guardedFor && !by.isFire;
+    if (isMet && Math.abs(angleBetween(player.angle, from)) < GUARD.wide) {
       if (player.guardedFor < GUARD.turnsBack) {
         by.stun?.(GUARD.stuns);
         this.tell('turnedBack');
@@ -426,13 +544,13 @@ export class Game {
 
   // Everything that moves by itself.
 
-  shoot({ x, y, z, size, shots, shot, shotSpeed, harm }) {
+  shoot({ x, y, z, size, shots, shot, shotSpeed, harm, fan = 0.17 }) {
     const { player } = this;
     const at = Math.atan2(player.y - y, player.x - x);
     const from = z + size * 0.5;
     const rise = (player.eye - 0.3 - from) / Math.max(1, Math.hypot(player.x - x, player.y - y));
     for (let one = 0; one < shots; one++) {
-      const angle = at + (one - (shots - 1) / 2) * 0.17;
+      const angle = at + (one - (shots - 1) / 2) * fan;
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       this.shots.push({
         kind: shot,
@@ -443,6 +561,7 @@ export class Game {
         speedY: sin * shotSpeed,
         speedZ: rise * shotSpeed,
         harm,
+        left: shot === 'flame' ? FIRES.reach : 45, // meters
       });
     }
     this.tell(shot, { x, y, z });
@@ -456,6 +575,11 @@ export class Game {
         y: shot.y + shot.speedY * TICK,
         z: shot.z + shot.speedZ * TICK,
       };
+      shot.left -= Math.hypot(shot.speedX, shot.speedY) * TICK;
+      if (shot.kind === 'flame' && (shot.left < 0 || plan.reach(shot, to) < 1)) {
+        this.light(shot);
+        return false;
+      }
       if (plan.reach(shot, to) < 1) {
         this.tell('missed', shot, { kind: shot.kind });
         return false;
@@ -498,12 +622,19 @@ export class Game {
           [this.player, ...this.workers].some((one) => farFrom(one, { x, y }) < 2.3);
         if (wanted !== Boolean(room.opening)) this.tell('door', { x, y, z: 1 });
         room.opening = wanted;
+      } else if (room.kind === 'plate') {
+        if (!room.isUp || room.floor === room.risesTo) continue;
+        room.floor = Math.min(room.risesTo, room.floor + PLATE_RISES * TICK);
+        if (room.floor === room.risesTo) this.ways.survey();
+        continue;
       } else if (room.kind !== 'gate' && room.kind !== 'patch') continue;
       const was = room.ceiling;
       const to = room.opening ? room.opensTo : room.floor;
       const far = (room.kind === 'door' ? DOOR_OPENS : 9) * TICK;
       room.ceiling += Math.sign(to - was) * Math.min(Math.abs(to - was), far);
-      if (room.kind === 'patch' && was < to && room.ceiling === to) this.ways.survey();
+      if (room.kind !== 'patch' || was >= to || room.ceiling !== to) continue;
+      this.ways.survey();
+      this.changes++;
     }
   }
 
@@ -517,12 +648,13 @@ export class Game {
     );
   }
 
-  /** When Dale has seen to the lights, they go down slowly. */
+  /** When Dale has seen to the lights, or somebody has called a number, they go down slowly. */
   #lightLamps() {
-    const { lamps } = this;
-    const wanted = this.dimmed ? 0.25 : 1;
-    const off = wanted - lamps.lobby;
-    lamps.lobby += Math.sign(off) * Math.min(Math.abs(off), TICK * 0.7);
+    const { lamps, wanted } = this;
+    for (const name of Object.keys(lamps)) {
+      const off = wanted[name] - lamps[name];
+      lamps[name] += Math.sign(off) * Math.min(Math.abs(off), TICK * 0.7);
+    }
   }
 }
 
@@ -530,8 +662,9 @@ export function farFrom(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function isLake({ look }) {
-  return look.floor === 'fire';
+/** A piece of the bridge that's still under the fire is only the bottom of the pit. */
+function isLake({ look, kind, isUp }) {
+  return look.floor === 'fire' || (kind === 'plate' && !isUp);
 }
 
 function middleOf({ corners }) {

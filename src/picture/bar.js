@@ -199,8 +199,15 @@ function drawCounts(pen, game, mess, barTop) {
   pen.centered(`${mess.percent}%`, top + 29, LOW, 1, middle);
 }
 
-function drawDale(pen, { stage, dale, hasGoneOn }) {
-  if (stage === 'after' && !hasGoneOn) {
+function drawDale(pen, { stage, dale, hasGoneOn, callers, called }) {
+  if (callers.length)
+    centered(
+      pen,
+      called < callers.length ? `${words.serving} ${called}/${callers.length}` : words.goDown,
+      10,
+      BRASS,
+    );
+  if (dale && stage === 'after' && !hasGoneOn) {
     centered(pen, words.beaten, 10, BRASS);
     centered(pen, words.wayOn, 21, PALE);
   }

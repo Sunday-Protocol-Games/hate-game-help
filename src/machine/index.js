@@ -1,7 +1,7 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import level from '../../content/levels/lobby.js';
+import levels from '../../content/levels/index.js';
 import {
   appalled,
   bloodied,
@@ -41,7 +41,9 @@ export class Machine {
   game = null;
   #parts;
   #hooks;
-  #sound = new Sound(Object.values(level.music));
+  floor = 0;
+  #kit; // what he had when he got out of the elevator, for whoever has to do a floor again
+  #sound = new Sound();
   #soundWanted = true;
   #isRunning = false;
   #lastFrameAt = 0;
@@ -59,7 +61,7 @@ export class Machine {
     this.controls = new Controls(parts, {
       onPress: (control) => this.#press(control),
       isOn: () => this.#isRunning,
-      onCheat: () => this.#openTheCloset(),
+      onCheat: (word) => (word === 'supplies' ? this.#openTheCloset() : this.#skip()),
       onMouseFreed: () => this.#isRunning && hooks.onPause(),
       signal: new AbortController().signal,
     });
@@ -72,10 +74,34 @@ export class Machine {
 
   /** A new morning. */
   reset() {
-    this.game = new Game(level);
+    this.#open(0);
+  }
+
+  get hasNext() {
+    return this.floor + 1 < levels.length;
+  }
+
+  /** The next floor, with everything that he's carrying. */
+  goDown() {
+    this.#open(this.floor + 1, this.game.packUp());
+  }
+
+  /** The same floor again, as he was when he came to it. */
+  tryAgain() {
+    this.#open(this.floor, this.#kit);
+  }
+
+  #open(floor, kit) {
+    const level = levels[floor];
+    this.floor = floor;
+    this.#kit = kit;
+    this.game = new Game(level, { busy: this.options.busy, kit });
+    this.#sound.learn(Object.values(level.music));
     this.mess = new Mess(this.game.plan);
     this.log = new VisitorLog();
-    this.#message = { text: notices.quiet, until: MESSAGE_FOR };
+    const opening = floor ? 'arrived' : 'quiet';
+    this.#message = { text: notices[opening], until: MESSAGE_FOR * 1.5 };
+    if (floor) this.log.lines = [logged[opening]];
     this.#overAt = null;
     this.#remark = null;
     this.setOptions({});
@@ -125,6 +151,12 @@ export class Machine {
     this.#react({ name: 'supplies' });
     this.log.write(logged.supplies);
     this.#writeLog();
+  }
+
+  #skip() {
+    if (!this.hasNext) return;
+    this.goDown();
+    this.#say(notices.skipped);
   }
 
   #press(control) {

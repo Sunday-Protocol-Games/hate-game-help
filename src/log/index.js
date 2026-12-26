@@ -98,6 +98,7 @@ export class VisitorLog {
           labels: 'The nearest labels are',
           paper: 'The nearest paper is',
           person: 'The next visitor is',
+          number: 'The nearest number to call is',
         }[errand.what] ?? `The ${(tools[errand.what] ?? errand.what).toLowerCase()} is`;
       const way = game.wayOn();
       said.push(
@@ -106,6 +107,7 @@ export class VisitorLog {
     }
     const seated = workers.filter(({ mood }) => mood === 'seated').length;
     if (seated) said.push(`${seated} in the waiting area.`);
+    if (game.callers.length) said.push(`Numbers called, ${game.called} of ${game.callers.length}.`);
     const { paper } = player.supplies;
     said.push(
       `Patience, ${Math.ceil(player.patience)}. Labels, ${player.labels}.${paper ? ` Paper, ${paper}.` : ''}`,

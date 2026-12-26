@@ -25,12 +25,9 @@ const WAYS = [
 export class Ways {
   constructor(plan) {
     this.plan = plan;
-    const xs = plan.lines.flatMap(({ ax, bx }) => [ax, bx]).filter((x) => x < 40);
-    const ys = plan.lines.flatMap(({ ay, by }) => [ay, by]).filter((y) => y > -20 && y < 60);
-    this.left = Math.min(...xs);
-    this.top = Math.min(...ys);
-    this.wide = Math.ceil((Math.max(...xs) - this.left) / CELL);
-    this.tall = Math.ceil((Math.max(...ys) - this.top) / CELL);
+    const { left, top, wide, tall } = plan.extent;
+    [this.left, this.top] = [left, top];
+    [this.wide, this.tall] = [wide / CELL, tall / CELL];
     this.survey();
   }
 
@@ -43,6 +40,7 @@ export class Ways {
       const { x, y } = this.middle(cell);
       const room = plan.roomAt(x, y);
       if (!room || room.kind === 'table' || room.look.floor === 'fire') continue;
+      if (room.kind === 'plate' && room.floor < room.risesTo) continue;
       const tight = near[cell].some(
         (line) => plan.stops(line, room.floor, true) && distanceTo(line, x, y) < ROOM_TO_STAND,
       );

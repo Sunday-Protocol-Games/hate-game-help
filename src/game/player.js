@@ -22,6 +22,8 @@ export class Player {
   pushX = 0;
   pushY = 0;
   speedZ = 0;
+  hasHardcover = false; // it stops one thing, whatever it is
+  hasCrackedTheDesk = false;
   isRiding = 0; // seconds more
   guardedFor = 0; // seconds that the clipboard has been held up, or 0
 
@@ -49,6 +51,21 @@ export class Player {
     this.pushY += Math.sin(angle) * push;
     this.speedZ = Math.max(this.speedZ, 0) + up;
     this.z += 0.02;
+  }
+
+  /** Whatever he has already is never made less. */
+  unpack({ tools = [], supplies = {}, patience = 0, tool, ...more } = {}) {
+    for (const name of tools) this.tools.add(name);
+    for (const [name, has] of Object.entries(supplies))
+      this.supplies[name] = Math.max(this.supplies[name], has);
+    if (tool) {
+      this.patience = patience; // from upstairs
+      this.tool = tool;
+    } else this.patience = Math.max(this.patience, patience);
+    Object.assign(this, {
+      hasHardcover: this.hasHardcover || Boolean(more.hasHardcover),
+      hasCrackedTheDesk: this.hasCrackedTheDesk || Boolean(more.hasCrackedTheDesk),
+    });
   }
 
   add(supply, amount = SUPPLIES[supply].each) {

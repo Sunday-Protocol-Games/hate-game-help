@@ -125,7 +125,10 @@ export const STAGGERS = { below: 0.34, seconds: 2.4, calms: 10 };
 /** How Dale fights: he circles, at a part of his speed, and for some seconds in every few he charges. */
 export const CHARGES = { every: 7, seconds: 3, circles: 0.6 };
 export const FREEZES = { at: 9, seconds: 3.6, thaws: 3, shattersFrom: 3 };
+/** What a flame leaves on the floor. `reach` is how far a flame flies. */
+export const FIRES = { lasts: 4, most: 24, wide: 0.6, harm: 3, every: 0.6, reach: 7.5 };
 export const SCALDED = 14; // what it takes out of you to fall in the lake
+export const DRIES_IN = 5; // seconds. Whoever falls in again before that has been through enough
 
 /** `far` is how near somebody wants to be before he does anything. */
 export const PEOPLE = {
@@ -178,6 +181,23 @@ export const PEOPLE = {
     shots: 5,
     shot: 'violation',
     shotSpeed: 5.5,
+  },
+  /** A gas bottle, with somebody's halo for a burner. The floor burns wherever he has been. */
+  welder: {
+    patience: 13,
+    speed: 1.9,
+    radius: 0.44,
+    size: 2.15,
+    far: 6.5,
+    windup: 0.8,
+    rest: 1.9,
+    harm: 3,
+    shots: 5,
+    fan: 0.07, // between one and the next, in radians
+    shot: 'flame',
+    shotSpeed: 6.5,
+    burns: 1.5, // a fire every so many meters
+    takesCold: 2.2, // times as well as anybody else
   },
   /** Has never been seen to do anything. Everybody near him does it faster. */
   foreman: {

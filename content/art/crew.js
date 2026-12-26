@@ -289,7 +289,58 @@ function inspector(art, { left, isUp, isBack, flinch }) {
   art.words('X', 34.6, 56.4, '#d8322b', 0.7);
 }
 
-const FIGURES = { hauler, nailer, foreman, apprentice, inspector };
+/** A bottle of gas on legs. The halo isn't his: it's a burner, and it was on somebody. */
+function welder(art, { left, right, isUp, isBack, flinch }) {
+  for (const side of [-1, 1])
+    art.within({ x: 32 + side * 12, y: 24, wide: side, tall: 1 }, () => {
+      // Wings, cut out of sheet metal, by him.
+      art.path('M0 4L8 -14L24 -16L20 -8L26 -6L18 0L22 5L11 6L10 12L0 14Z', '#76808e', LINE, 1.3);
+      art.line('M4 4L19 -11M5 8L18 -2', '#c2cad6', 1.1);
+      art.line('M20 -8L18 0', '#ff8a2a', 1.4);
+    });
+  boots(art, left, right, 6.5, '#4a3a30');
+  art.path('M19 21Q19 12 32 12T45 21V46Q45 51 32 51T19 46Z', '#c8571c', LINE, 1.6);
+  art.path('M37 13Q45 15 45 21V46Q45 50 37 51Z', '#00000038');
+  art.line('M23 20V46', '#ffa45a', 2.4);
+  for (const y of [22, 44]) art.box(19, y, 26, 2.4, '#4a2010');
+  if (isBack) {
+    art.path('M25 27H39V41H25Z', '#fffdf2', LINE, 1.1);
+    art.words('GAS', 32, 31.4, '#c8202c', 0.8);
+  } else {
+    // Two gauges, and a grille. He's reading high.
+    for (const side of [-1, 1]) {
+      const [x, y] = [32 + side * 6.4, 29];
+      art.oval(x, y, 5, 5, '#fffdf2', LINE, 1.3);
+      art.path(`M${x} ${y}L${x + 3} ${y - 3}`, null, '#c8202c', 1.4);
+      art.oval(x, y, 1.2, 1.2, '#1c1420');
+      if (flinch) art.box(x - 5, y - 5, 10, 5, '#8a3a12');
+    }
+    art.path('M24 37H40V42H24Z', '#1c1420', LINE, 1);
+    for (let bar = 0; bar < 5; bar++) art.line(`M${26 + bar * 3} 37V42`, '#ff9a3a', 1.2);
+  }
+  limb(art, 'M20 27Q9 32 15 42', 5, '#5a5058');
+  art.line('M40 48Q58 54 55 38', '#1c1420', 3);
+  limb(art, isUp ? 'M44 27Q54 26 50 30' : 'M44 27Q55 31 51 40', 5, '#5a5058');
+  art.within({ x: 50, y: isUp ? 30 : 41, turn: isUp ? 0.2 : 0.9 }, () => {
+    if (isBack) return;
+    art.path('M-4 -3H5V3H-4Z', '#e8c35a', LINE, 1.1);
+    art.path('M-15 -1.6H-4V1.6H-15Z', '#8e96a3', LINE, 1);
+    if (isUp) {
+      art.path('M-15 -4Q-30 -5 -34 0Q-30 5 -15 4Z', '#ff7a1c');
+      art.path('M-15 -2Q-24 -2.6 -27 0Q-24 2.6 -15 2Z', '#fff0a8');
+    } else art.path('M-15 -1.6L-20 0L-15 1.6Z', '#6fd0ff');
+  });
+  art.path('M28 8H36V13H28Z', '#e8c35a', LINE, 1.2);
+  art.line('M32 8V5', '#8e96a3', 2.4);
+  for (let flame = -3; flame <= 3; flame++)
+    art.path(
+      `M${32 + flame * 3.4 - 1.8} 5Q${32 + flame * 3.4} ${-3 + Math.abs(flame)} ${32 + flame * 3.4 + 1.8} 5Z`,
+      flame % 2 ? '#ff9a2a' : '#ffd070',
+    );
+  halo(art, 32, 5, 11, 0);
+}
+
+const FIGURES = { hauler, nailer, foreman, apprentice, inspector, welder };
 const FLIES = ['apprentice', 'inspector'];
 export const CREW = Object.keys(FIGURES);
 
@@ -324,7 +375,8 @@ export const crewParts = {
   helmet: (art, kind) =>
     art.within({ y: 16 }, () => {
       const color =
-        { hauler: '#ffd23c', apprentice: '#4fae4a', foreman: '#d8322b' }[kind] ?? '#f4f4f4';
+        { hauler: '#ffd23c', apprentice: '#4fae4a', foreman: '#d8322b', welder: '#c8571c' }[kind] ??
+        '#f4f4f4';
       art.path('M18 32Q18 14 32 14T46 32Z', color, LINE, 1.4);
       art.path('M13 31H51V35H13Z', color, LINE, 1.2);
     }),

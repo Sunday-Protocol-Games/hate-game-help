@@ -209,6 +209,42 @@ export const things = {
     art.words('NO', 32, 16, '#ffffff', 1.1);
     art.path('M20 32L44 50M44 32L20 50', null, '#c8202c', 5);
   },
+  /** The only way down. The sign has always been lit. */
+  lift(art) {
+    art.path('M10 14H54V63H10Z', '#3a3440', LINE, 1.6);
+    art.path('M14 18H31V63H14ZM33 18H50V63H33Z', '#8e96a3', LINE, 1.2);
+    for (const x of [18, 22, 26, 37, 41, 45]) art.line(`M${x} 21V60`, '#5d6470', 1.2);
+    art.path('M12 16H52', null, '#e8c35a', 1.6);
+    art.path('M8 2H56V14H8Z', '#120c16', '#e8c35a', 1.4);
+    art.words('ELEVATOR', 32, 5.4, '#7dff8a', 0.95);
+    art.path('M27 52H37L32 59Z', '#ff8a2a', LINE, 1);
+  },
+  /** On the floor, or on its way there. */
+  flame(art) {
+    art.path(
+      'M12 62Q2 44 16 32Q17 41 23 42Q17 22 34 4Q33 20 43 27Q48 32 47 40Q53 38 53 30Q64 48 52 62Z',
+      '#e0481a',
+    );
+    art.path('M18 62Q12 48 23 42Q26 48 30 46Q26 32 36 22Q37 34 44 41Q50 52 46 62Z', '#ff8a22');
+    art.path('M25 62Q22 53 32 44Q42 53 39 62Z', '#ffe08a');
+  },
+  /** It stops one of anything. */
+  hardcover(art) {
+    for (const [x, y] of [
+      [6, 20],
+      [58, 20],
+      [32, 6],
+    ])
+      art.line(`M${x} ${y}L${x + (32 - x) * 0.2} ${y + 5}`, '#ffe07a', 2.4);
+    art.path('M12 18L50 14L54 18V58L16 62L12 58Z', '#2a0a12', LINE, 1.6);
+    art.path('M50 16L54 19V57L50 55Z', '#f0e4c4', LINE, 0.8);
+    art.path('M12 18L50 14V54L12 58Z', '#8a1c22', LINE, 1.6);
+    art.path('M15 21L47 17.6V51L15 54.6Z', null, '#e8c35a', 1.2);
+    art.words('HUMANS &', 31, 22, '#ffe0a0', 0.62);
+    art.words('TAX', 31, 29, '#ffe0a0', 0.9);
+    art.words('EVASION', 31, 37, '#ffe0a0', 0.66);
+    art.path('M26 48L31 43L36 48Z', '#ff8a2a');
+  },
   /** Over Dale, so that nobody goes on shooting at him. */
   lunch(art) {
     art.path('M4 18H60V46H4Z', '#fffdf2', LINE, 2);
@@ -229,6 +265,18 @@ export const things = {
     }
   },
 };
+
+/** NOW SERVING. `number` is the one that was called here, or 0 if nobody has been. */
+export function caller(art, number) {
+  art.path('M22 60H42V63H22Z', '#5d6470', LINE, 1.3);
+  art.path('M29 34H35V60H29Z', '#8e96a3', LINE, 1.3);
+  art.path('M6 4H58V36H6Z', '#2a2430', LINE, 2);
+  art.path('M8.4 6.4H55.6V33.6H8.4Z', '#120c16', '#c99a4c', 1.4);
+  art.words('NOW SERVING', 32, 9, '#fff3d8', 0.7);
+  art.words(number ? String(number) : '--', 32, 17, number ? '#7dff8a' : '#ff5a3a', 2);
+  art.path('M24 40H40V48H24Z', '#d8322b', LINE, 1.2);
+  art.words('TAKE', 32, 42, '#fff3d8', 0.6);
+}
 
 const ROMAN = [
   '',

@@ -26,6 +26,14 @@ const menu = new Menu(find('#menu'), {
     machine.reset();
     play(byMouse);
   },
+  next(byMouse) {
+    machine.goDown();
+    play(byMouse);
+  },
+  again(byMouse) {
+    machine.tryAgain();
+    play(byMouse);
+  },
   back: play,
   change(name, isOn) {
     if (name === 'sound') machine.setSound(isOn);
@@ -60,7 +68,7 @@ function showEnd({ isOnBreak, served, crewSize, coffees, complaints, time }, mes
     ['Time', minutes],
   ];
   if (mess.interference || mess.bloody) rows.push(['Mess', `${mess.percent}%`]);
-  menu.showEnd({ isOnBreak, rows });
+  menu.showEnd({ ending: isOnBreak ? 'onBreak' : `floor${machine.floor + 1}`, rows });
 }
 
 find('#open-menu').addEventListener('click', openMenu);

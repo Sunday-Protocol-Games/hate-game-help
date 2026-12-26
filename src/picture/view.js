@@ -3,7 +3,7 @@
 
 import { hands } from '../../content/art/hands.js';
 import { helper, parts, person, pillar } from '../../content/art/people.js';
-import { things, volume } from '../../content/art/things.js';
+import { caller, things, volume } from '../../content/art/things.js';
 import { ceilings, floors, sign, walls } from '../../content/art/walls.js';
 import { KIND_LIST } from '../mess/index.js';
 import { angleBetween } from '../game/player.js';
@@ -56,9 +56,15 @@ const SIZES = {
   nail: 0.34,
   estimate: 0.5,
   violation: 0.55,
+  flame: 0.5,
+  lift: 3.4,
+  hardcover: 0.8,
 };
 const VOLUME = 2.7;
 const SINKS = 1.4;
+const CALLER = 2.5;
+const GUEST = 0.9;
+const FIRES_LIT = 8; // that throw light. More of them would be slow, and no brighter
 const BOOM_FOR = 0.45;
 const RED = ink('#c8303c');
 const SHEET = ['#d9ceb2', '#cfc3a4', '#b3a582'].map(ink);
@@ -140,7 +146,8 @@ const pieces = createAlbum((name) => {
 });
 const standing = createAlbum((name) => {
   const [kind, number] = name.split(':');
-  const draw = kind === 'volume' ? (art) => volume(art, Number(number)) : things[kind];
+  const numbered = { volume, caller }[kind];
+  const draw = numbered ? (art) => numbered(art, Number(number)) : things[kind];
   return withGlow(toSquares(64, 64, inFirelight(draw), { scale: 1.2, shades: 16 }));
 });
 const held = createAlbum((name) => {
@@ -194,14 +201,13 @@ export class View {
   }
 
   /** Heaven's help lights the whole hall, and so does whatever Dale fires. */
-  #light({ plan, level, lamps, shots, time }, mess) {
+  #light({ plan, level, lamps, shots, fires, changes, time }, mess) {
     if (this.lighting?.plan !== plan) {
       this.lighting = new Lighting(plan, level.lights);
-      this.hole = plan.room('the hole in the wall');
-      this.wasOpen = false;
+      this.changes = 0;
     }
-    if (!this.wasOpen && this.hole.ceiling === this.hole.opensTo) {
-      this.wasOpen = true;
+    if (this.changes !== changes) {
+      this.changes = changes;
       this.lighting.survey();
     }
     const pillars = mess.pillars
@@ -227,7 +233,14 @@ export class View {
       color: [1, 0.55, 0.2],
       power: 0.9 * Math.max(0, 1 - (time - at) / BOOM_FOR),
     }));
-    this.lighting.update(lamps, [...pillars, ...flying, ...booms]);
+    const burning = fires.slice(-FIRES_LIT).map(({ x, y, until }) => ({
+      x,
+      y,
+      reach: 2.6,
+      color: [1, 0.45, 0.14],
+      power: 0.5 * Math.min(1, until - time),
+    }));
+    this.lighting.update(lamps, [...pillars, ...flying, ...booms, ...burning]);
   }
 
   #hangSigns({ lines }) {
@@ -278,6 +291,15 @@ export class View {
         size: SIZES[kind],
         bright: 256,
       });
+    for (const { x, y, kind } of level.guests ?? [])
+      add({ x, y, size: PEOPLE[kind].size * GUEST, picture: people(`${kind}:sit`) });
+    for (const { x, y, z, number = 0 } of game.callers)
+      add({ x, y, z, picture: standing(`caller:${number}`), size: CALLER, bright: 230 });
+    // A fire grows, and dies down, and doesn't flicker.
+    for (const { x, y, z, until } of game.fires) {
+      const size = Math.min(1, (until - time) * 1.2) * (0.6 + Math.sin(time * 5 + x * 3) * 0.08);
+      add({ x, y, z, picture: standing('flame'), size, bright: 256 });
+    }
     for (const { x, y, z } of game.posts) add({ x, y, z, picture: standing('post'), size: 1.15 });
     for (const { x, y, z } of game.tools.canisters)
       add({ x, y, z: z - 0.17, picture: standing('canister'), size: 0.36, bright: 230 });

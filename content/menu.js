@@ -99,13 +99,20 @@ export const refusals = [
   'You have 0 vacation days, and owe 2.',
 ];
 
+/** What the page at the end of a floor says: a title, a few words, and what to do next, first. */
 export const endings = {
-  done: [
+  floor1: [
     'Dale is at lunch',
-    'He never did sign in. The badge says GAIL. His crew are dead, and next in line.',
+    'He left his work order on the desk: HELL. CLEAR OUT. REMOVE SIGN. 1 EA. You have worked here since the Fall, and you don’t know what sign he means. The rest of his crew went down to the waiting rooms.',
+    [['next', 'Going down', 'You take everything with you. Nobody has signed for it.']],
+  ],
+  floor2: [
+    'All numbers called',
+    'Nobody in those rooms has ever been called before. Some of them cried. The next floor is the mail room, and it isn’t built yet.',
   ],
   onBreak: [
     'Back in 5 minutes',
-    'Your patience is gone. The sign is on the desk, and you’re out by the lake.',
+    'Your patience is gone. The sign is on the desk, and you’re out on the steps.',
+    [['again', 'Back from break', 'This floor again, with what you came to it with.']],
   ],
 };

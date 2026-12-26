@@ -59,9 +59,10 @@ export class Menu {
     element.scrollTop = 0;
   }
 
-  showEnd({ isOnBreak, rows }) {
+  /** `ending` is the name of one in content/menu.js, which also says what can be done next. */
+  showEnd({ ending, rows }) {
     this.isGoing = false;
-    this.#lastResult = { ending: endings[isOnBreak ? 'onBreak' : 'done'], rows };
+    this.#lastResult = { ending: endings[ending], rows };
     this.open('end');
   }
   #lastResult = null;
@@ -87,7 +88,10 @@ export class Menu {
 
   #body(page) {
     const list = make('ul');
-    const wanted = (pages[page].items ?? []).filter(([does]) => does !== 'back' || this.isGoing);
+    const first = page === 'end' ? (this.#lastResult.ending[2] ?? []) : [];
+    const wanted = [...first, ...(pages[page].items ?? [])].filter(
+      ([does]) => does !== 'back' || this.isGoing,
+    );
     for (const [does, says, hint] of wanted)
       list.append(this.#item(does, does === 'begin' && this.isGoing ? startOver : says, hint));
     if (page !== 'main' && page !== 'end') list.append(this.#item('up', 'Back', ''));
@@ -151,7 +155,7 @@ export class Menu {
     else if (does === 'options' || does === 'how') this.open(does);
     else if (does === 'up') this.#goUp();
     else if (does === 'home') this.#hint.textContent = refusals[this.#refused++ % refusals.length];
-    else if (does === 'back') this.#hooks.back(byMouse);
+    else if (['back', 'next', 'again'].includes(does)) this.#hooks[does](byMouse);
     else this.#hooks.begin(does, byMouse);
   }
 

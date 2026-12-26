@@ -5,7 +5,7 @@
 Hell's Entrance and Lobby Personnel. A very serious man with a very large gun has come to storm the gates of Hell, and
 you're the receptionist.
 
-**This is the first floor of the first episode.** It isn't finished.
+**These are the first two floors of the first episode.** It isn't finished.
 
 ## Run it
 

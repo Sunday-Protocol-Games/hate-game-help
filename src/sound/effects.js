@@ -129,6 +129,9 @@ export const effects = {
   sunk(chip, time) {
     chip.noise(time, 0.9, 1.4, { pitch: 600, wide: 1.8 });
   },
+  fellIn(chip, time) {
+    effects.scalded(chip, time);
+  },
   scalded(chip, time) {
     chip.noise(time, 0.6, 1.4, { pitch: 1600 });
     chip.beep(300, time, 0.4, 0.9, { to: 700, wave: 'sawtooth', soft: 1200 });
@@ -164,6 +167,32 @@ export const effects = {
   },
   door(chip, time) {
     chip.noise(time, 0.24, 0.35, { pitch: 500, wide: 1.4 });
+  },
+  flame(chip, time) {
+    chip.noise(time, 0.55, 1.5, { pitch: 800, wide: 1.8 });
+    chip.beep(70, time, 0.4, 0.9, { to: 130, wave: 'triangle' });
+  },
+  /** Two notes, that everybody who has ever waited for anything knows. */
+  called(chip, time) {
+    chip.beep(880, time, 0.5, 1, { wave: 'triangle' });
+    chip.beep(698, time + 0.32, 0.8, 1, { wave: 'triangle' });
+    chip.noise(time + 0.7, 1.6, 1.2, { pitch: 160 });
+    chip.beep(44, time + 0.7, 1.6, 1.6, { to: 62, wave: 'triangle' });
+  },
+  allCalled(chip, time) {
+    for (const [index, note] of [220, 208, 196, 147].entries())
+      chip.beep(note, time + 1 + index * 0.22, 0.5, 1, { wave: 'sawtooth', soft: 1100 });
+  },
+  stopped(chip, time) {
+    chip.noise(time, 0.06, 2, { pitch: 500 });
+    chip.beep(160, time, 0.25, 1.8, { to: 60, wave: 'triangle' });
+  },
+  'got hardcover'(chip, time) {
+    for (const [index, note] of [392, 523, 659, 784, 1047].entries())
+      chip.beep(note, time + index * 0.07, 0.3, 0.7, { wave: 'triangle' });
+  },
+  'got buffer'(chip, time) {
+    effects['got printer'](chip, time);
   },
   nail(chip, time) {
     chip.noise(time, 0.05, 1.2, { pitch: 2600 });

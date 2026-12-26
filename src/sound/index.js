@@ -24,6 +24,7 @@ const VOICES = {
 
 /** The music and the effects. Until `start` is called, which needs a key press or a tap, it is silent. */
 export class Sound {
+  #names = [];
   #chip = null;
   #band = null;
   hasMusic = true;
@@ -33,9 +34,10 @@ export class Sound {
   #step = 0;
   #nextStepAt = 0;
 
-  /** `names` are the songs of this floor: the band only learns what it's going to play. */
-  constructor(names) {
-    this.names = names;
+  /** The songs of a floor, by name: the band only learns what it's going to play. */
+  learn(names) {
+    this.#names = names;
+    void this.#band?.prepare(names.map((name) => songs[name]));
   }
 
   start() {
@@ -52,7 +54,7 @@ export class Sound {
     if (!this.#chip && AudioContext) {
       this.#chip = new Chip(AudioContext);
       this.#band = new Band(this.#chip.audio, this.#chip.audio.destination);
-      void this.#band.prepare(this.names.map((name) => songs[name]));
+      void this.#band.prepare(this.#names.map((name) => songs[name]));
     }
     return this.#chip;
   }

@@ -41,6 +41,7 @@ export class Worker {
   #thinksAt = 0;
   #goal = null;
   #side = 1;
+  #burnsAt = 1;
 
   /** `wakes` is the room that somebody has to come into before he does anything. */
   constructor({ kind, x, y, wakes, holdsTheLift }, game) {
@@ -102,7 +103,7 @@ export class Worker {
 
   cool(chill) {
     if (!this.canBeHit || this.mood === 'frozen') return;
-    this.chill += this.isDale ? chill / 3 : chill;
+    this.chill += this.isDale ? chill / 3 : chill * (this.takesCold ?? 1);
     if (this.chill < FREEZES.at) return;
     this.chill = 0;
     this.#be('frozen', this.isDale ? FREEZES.seconds / 2 : FREEZES.seconds);
@@ -177,6 +178,10 @@ export class Worker {
     if (this.mood === 'windup') this.#face(game.player, dt);
     if (this.mood === 'looking') this.#face(game.level.start, dt);
     if (this.mood === 'blind') this.#wander(dt);
+    if (this.burns && this.isBusy && this.walked > this.#burnsAt) {
+      this.#burnsAt = this.walked + this.burns;
+      game.light(this);
+    }
     if (this.game.tools.line?.to !== this) settle(this, dt);
   }
 

@@ -337,6 +337,16 @@ export class Toolbox {
     });
   }
 
+  /** What came through the ceiling, before he got here. */
+  landOn(crew) {
+    crew.forEach((who, index) => {
+      const { x, y } = who;
+      const { floor } = who.room;
+      this.volumes.push({ x, y, z: floor, floor, who, number: index * 3 + 2, hasLanded: true });
+      who.crush();
+    });
+  }
+
   /** Fourteen volumes and an index. There's nobody that it isn't for. */
   #throwTheCode() {
     const { game, codeAt } = this;

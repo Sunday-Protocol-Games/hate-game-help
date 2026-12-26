@@ -23,7 +23,8 @@ const HELD = {
   f: 'other', // the tool's second use
 };
 const PRESSED = { q: 'next', b: 'bell', l: 'log', o: 'options', escape: 'options' };
-const CHEAT = 'supplies';
+/** They're in the walkthrough, and nowhere else. None can have an O or a Q in it: those do something. */
+const CHEATS = ['supplies', 'basement'];
 const WHEEL_WAITS = 90; // milliseconds, because one push of a wheel is often reported as several
 // With Shift held, a 1 is a ! and a comma is a <. The place of the key on the board doesn't change.
 const PLACES = { Comma: ',', Period: '.' };
@@ -144,8 +145,11 @@ export class Controls {
   }
 
   #listenForCheats(key) {
-    this.#typed = (this.#typed + key).slice(-CHEAT.length);
-    if (this.#typed === CHEAT) this.onCheat();
+    this.#typed = (this.#typed + key).slice(-12);
+    const cheat = CHEATS.find((word) => this.#typed.endsWith(word));
+    if (!cheat) return;
+    this.#typed = '';
+    this.onCheat(cheat);
   }
 
   /** A click on the glass lets the mouse turn him, until Escape. */

@@ -15,6 +15,12 @@ export const notices = {
   lunch: "DALE: WHILE I'M IN HERE... THAT'S MY LUNCH.",
   after: 'THE REST OF HIS CREW ARE BEHIND THE CLOSET. SO IS THE ELEVATOR.',
   elevator: 'GOING DOWN.',
+  arrived: 'THE WAITING ROOMS. CALL ALL FOUR NUMBERS, AND THE BRIDGE COMES UP.',
+  called: 'NOW SERVING. A PIECE OF THE BRIDGE COMES UP, AND SOMEBODY HEARD.',
+  allCalled: 'THE BRIDGE IS UP. SO IS EVERYBODY ELSE.',
+  stopped: 'THE HARDCOVER STOPPED IT.',
+  skipped: 'THE NEXT FLOOR, WITHOUT WAITING FOR THE ELEVATOR.',
+  'got hardcover': 'THE HARDCOVER.',
   'got printer': 'THE BADGE PRINTER. IT HAS NEVER SPELLED ANYTHING RIGHT.',
   'got shredder': 'THE SHREDDER. A YEAR OF CONFIDENTIAL DOCUMENTS, ALL AT ONCE.',
   'got rope': 'THE QUEUE ROPE. NOBODY CUTS IN LINE. SECOND USE: ACROSS A DOOR.',
@@ -33,6 +39,7 @@ export const notices = {
   settled: 'SETTLED. THAT FELT GOOD.',
   sunk: 'NO SWIMMING.',
   scalded: 'YOU FELL IN THE LAKE. THERE IS A SIGN.',
+  fellIn: 'THAT IS THE PIT. THE BRIDGE COMES UP WHEN NUMBERS ARE CALLED.',
   frozen: 'HE IS FROZEN. ONE KNOCK WILL DO IT.',
   supplies: 'EVERYTHING IN THE CLOSET. SOMEBODY WILL HAVE TO SIGN FOR IT.',
   'got labels': 'A ROLL OF LABELS.',
@@ -76,6 +83,7 @@ export const badges = {
   apprentice: ['HAT'],
   foreman: ['BOSS?'],
   inspector: ['EYES'],
+  welder: ['WELDON', 'MELTIN', 'BURT'],
 };
 
 export const names = {
@@ -85,6 +93,7 @@ export const names = {
   apprentice: 'a flying hard hat',
   foreman: 'the foreman',
   inspector: 'an inspector',
+  welder: 'a welder',
 };
 export const tools = {
   clipboard: 'Clipboard',
@@ -111,6 +120,8 @@ export const others = {
   buffer: 'Ride it',
 };
 export const bar = {
+  serving: 'NOW SERVING',
+  goDown: 'THE BRIDGE IS UP. TAKE THE ELEVATOR',
   beaten: 'DALE IS BEATEN, AND AT LUNCH',
   wayOn: 'THE WAY ON: THROUGH THE CLOSET, IN THE SOUTH WALL',
   patience: 'PATIENCE',
@@ -145,6 +156,14 @@ export const log = {
   after:
     'The rest of Dale’s crew are farther in: through the hole in the lobby’s south wall, and the closet behind it. The elevator is past them.',
   elevator: 'You are in the elevator, and it is going down.',
+  arrived:
+    'The waiting rooms. A round hall goes around a pit of fire, and the elevator is on an island in the middle. There are four rooms. Walk up to the sign at the back of each to call its number, and a piece of the bridge comes up.',
+  called: 'The number changes. A piece of the bridge comes up, and somebody has heard it.',
+  allCalled:
+    'That was the last number. The bridge is up, and so is everybody else. The elevator is in the middle.',
+  stopped: 'The hardcover stops it.',
+  skipped: 'The next floor.',
+  'got hardcover': 'You have the hardcover. It stops one thing, whatever it is.',
   'got shredder': 'You have the shredder. It’s for whoever is close.',
   'got rope':
     'You have the queue rope. It brings somebody small to you, and you to a brass post. Its second use is to stretch it across a door.',
@@ -160,6 +179,8 @@ export const log = {
   'got charge': 'A battery, for the buffer.',
   turnedBack: 'You turn it back with the clipboard.',
   scalded: 'You have fallen in the lake of fire, and are back where you were.',
+  fellIn:
+    'You have fallen in the pit, and are back where you were. The bridge isn’t up yet, or you missed it.',
   code: 'You have sent for the whole of the Tax Code. It is very quiet.',
   index: 'The index lands. Nobody else on this floor is standing.',
   supplies: 'You have everything in the supply closet.',
