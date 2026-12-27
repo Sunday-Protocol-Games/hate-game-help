@@ -85,9 +85,18 @@ export function drawBar(pen, game, mess, message) {
   drawCounts(pen, game, mess, top);
   drawDale(pen, game);
   if (player.hasCrackedTheDesk) drawCrack(pen, top);
+  if (player.forms) tag(pen, `${words.forms} ${player.forms}`, 4);
+  if (player.hasHardcover) tag(pen, words.hardcover, WIDTH - 4 - words.hardcover.length * 6);
   if (!message) return;
   const lines = wrap(message, LETTERS_IN_LINE);
   lines.forEach((line, at) => centered(pen, line, 44 + at * LINE, PALE));
+}
+
+/** Something that he's carrying and can't use yet, in small letters above the bar. */
+function tag(pen, text, x) {
+  const y = VIEW_HEIGHT - 11;
+  pen.box(x - 2, y - 2, text.length * 6 + 3, 11, EDGE);
+  pen.text(text, x, y, BRASS);
 }
 
 function number(pen, [x, y, width], label, digits, isLow) {
@@ -199,25 +208,34 @@ function drawCounts(pen, game, mess, barTop) {
   pen.centered(`${mess.percent}%`, top + 29, LOW, 1, middle);
 }
 
-function drawDale(pen, { stage, dale, hasGoneOn, callers, called }) {
-  if (callers.length)
-    centered(
-      pen,
-      called < callers.length ? `${words.serving} ${called}/${callers.length}` : words.goDown,
-      10,
-      BRASS,
-    );
-  if (dale && stage === 'after' && !hasGoneOn) {
+/** What there is to do here, and how he's taking it, whoever he is. */
+function drawDale(pen, game) {
+  const { stage, boss, hasGoneOn, callers, called, level, working } = game;
+  const { bar = {} } = level;
+  const showsHim = stage === 'dale' || (level.boss && game.isBossHere && !boss.isUntouchable);
+  if (showsHim) {
+    centered(pen, words.bosses[boss.kind], 10, PALE);
+    pen.box(WIDTH / 2 - 81, 20, 162, 6, EDGE);
+    pen.box(WIDTH / 2 - 80, 21, 160, 4, '#3a2a3a');
+    pen.box(WIDTH / 2 - 80, 21, Math.max(0, (160 * boss.patience) / boss.most), 4, BRASS);
+    for (let time = 0; time < game.bossTimes; time++)
+      pen.box(WIDTH / 2 - 14 + time * 10, 29, 7, 3, time < boss.timesDown ? '#5a4458' : BRASS);
+  } else if (callers.length) {
+    // One list of things to do can come after another, and each is counted by itself.
+    const lists = bar.counts ?? [{ of: callers.length, label: words.serving }];
+    let before = 0;
+    const list = lists.find(({ of }) => called < (before += of));
+    const text = list ? `${list.label} ${called - before + list.of}/${list.of}` : bar.goDown;
+    centered(pen, text ?? words.goDown, 10, BRASS);
+  } else if (level.dale && stage === 'after' && !hasGoneOn) {
     centered(pen, words.beaten, 10, BRASS);
     centered(pen, words.wayOn, 21, PALE);
-  }
-  if (stage !== 'dale') return;
-  centered(pen, 'DALE', 10, PALE);
-  pen.box(WIDTH / 2 - 81, 20, 162, 6, EDGE);
-  pen.box(WIDTH / 2 - 80, 21, 160, 4, '#3a2a3a');
-  pen.box(WIDTH / 2 - 80, 21, Math.max(0, (160 * dale.patience) / dale.most), 4, BRASS);
-  for (let time = 0; time < 3; time++)
-    pen.box(WIDTH / 2 - 14 + time * 10, 29, 7, 3, time < dale.timesDown ? '#5a4458' : BRASS);
+  } else if (bar.goDown) centered(pen, bar.goDown, 10, BRASS);
+  if (!working?.part) return;
+  centered(pen, bar.working ?? words.working, showsHim ? 36 : 21, PALE);
+  const top = showsHim ? 46 : 31;
+  pen.box(WIDTH / 2 - 61, top, 122, 7, EDGE);
+  pen.box(WIDTH / 2 - 60, top + 1, 120 * working.part, 5, BRASS);
 }
 
 /** Letters over the hall have a dark edge, so that they can be read against a fire. */

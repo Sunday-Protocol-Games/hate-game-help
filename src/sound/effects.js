@@ -198,6 +198,93 @@ export const effects = {
     chip.noise(time, 0.05, 1.2, { pitch: 2600 });
     chip.beep(420, time, 0.07, 0.6, { to: 120 });
   },
+  /** A sword, going by. */
+  blade(chip, time) {
+    chip.noise(time, 0.14, 0.7, { pitch: 4200 });
+    chip.beep(1800, time, 0.16, 0.3, { to: 900, wave: 'triangle' });
+  },
+  dash(chip, time) {
+    chip.noise(time, 0.3, 0.9, { pitch: 1500, wide: 0.8 });
+  },
+  /** An alto, and somebody who thinks that they're one. */
+  note(chip, time) {
+    chip.beep(622, time, 0.4, 0.4, { wave: 'triangle', soft: 1800 });
+    chip.beep(631, time, 0.4, 0.3, { wave: 'sawtooth', soft: 900 });
+  },
+  bracket(chip, time) {
+    for (const at of [0, 0.09])
+      chip.beep(880, time + at, 0.07, 0.5, { to: 440, wave: 'square', soft: 1600 });
+  },
+  sheet(chip, time) {
+    chip.noise(time, 0.07, 1.1, { pitch: 420 });
+  },
+  sheetBroken(chip, time) {
+    chip.noise(time, 0.4, 1.5, { pitch: 500 });
+    for (let bit = 0; bit < 6; bit++)
+      chip.noise(time + 0.1 + bit * 0.05, 0.04, 0.6, { pitch: 900 + bit * 210 });
+  },
+  /** The whole screen, running into the drain. */
+  /**
+   * The office shredder, as long as the knives take to climb the screen (src/shred/strips.js). The motor
+   * winds up, and is dragged down when the paper reaches it. Then come the knives, and last the paper, landing.
+   */
+  shred(chip, time) {
+    for (const apart of [1, 1.012]) {
+      chip.beep(48 * apart, time, 0.12, 0.8, { to: 118, wave: 'sawtooth', soft: 700 });
+      // Every sound here fades, and a motor doesn't, so it's a new one before the last has gone.
+      for (let turn = 0; turn < 7; turn++)
+        chip.beep((116 - turn * 3) * apart, time + 0.1 + turn * 0.11, 0.2, 0.7, {
+          wave: 'sawtooth',
+          soft: 640,
+        });
+      chip.beep(96 * apart, time + 0.84, 0.5, 0.5, { to: 34, wave: 'sawtooth', soft: 420 });
+    }
+    for (let bite = 0; bite < 22; bite++) {
+      const at = time + 0.1 + bite * 0.034;
+      chip.noise(at, 0.03, bite % 3 ? 0.9 : 1.4, { pitch: 1500 + (bite % 4) * 420, wide: 1.1 });
+    }
+    for (const at of [0.88, 0.97, 1.03, 1.14, 1.27])
+      chip.noise(time + at, 0.07, 0.3, { pitch: 4200, wide: 0.8 });
+  },
+  unlocked(chip, time) {
+    chip.noise(time, 0.05, 1, { pitch: 1800 });
+    chip.beep(90, time + 0.1, 0.5, 1.1, { to: 60, wave: 'sawtooth', soft: 500 });
+  },
+  noted(chip, time) {
+    for (const at of [0, 0.06, 0.12]) chip.noise(time + at, 0.03, 0.5, { pitch: 3400 });
+  },
+  blankForm(chip, time) {
+    effects.noted(chip, time);
+    chip.beep(330, time + 0.2, 0.3, 0.4, { to: 392, wave: 'triangle' });
+  },
+  lifted(chip, time) {
+    chip.noise(time, 0.7, 1, { pitch: 900, wide: 0.6 });
+    chip.beep(160, time, 0.6, 0.5, { to: 520, wave: 'triangle' });
+  },
+  working(chip, time) {
+    chip.beep(520, time, 0.08, 0.35, { wave: 'triangle' });
+  },
+  bossComes(chip, time) {
+    effects.choir(chip, time);
+  },
+  presented(chip, time) {
+    for (let page = 0; page < 5; page++) chip.noise(time + page * 0.7, 0.12, 0.5, { pitch: 2600 });
+  },
+  /** He checks the box. It's a small sound, and it's all of them. */
+  signed(chip, time) {
+    chip.noise(time, 0.05, 0.9, { pitch: 3000 });
+    chip.noise(time + 0.12, 0.09, 0.9, { pitch: 2400 });
+    for (const [index, note] of [262, 330, 392, 523, 659, 784, 1047].entries())
+      chip.beep(note, time + 0.5 + index * 0.09, 1.8, 0.4, { wave: 'triangle' });
+  },
+  'got form'(chip, time) {
+    chip.noise(time, 0.08, 0.6, { pitch: 2800 });
+    for (const [index, note] of [523, 784].entries())
+      chip.beep(note, time + 0.08 + index * 0.1, 0.18, 0.45, { wave: 'triangle' });
+  },
+  'got cake'(chip, time) {
+    effects.lunch(chip, time);
+  },
   estimate(chip, time) {
     chip.beep(110, time, 0.3, 1.2, { to: 48, wave: 'sawtooth', soft: 900 });
     chip.noise(time, 0.24, 1.2, { pitch: 700 });

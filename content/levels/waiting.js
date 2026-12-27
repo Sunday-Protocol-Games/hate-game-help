@@ -108,7 +108,20 @@ const post = ({ side, name }, x, y) => ({
 
 export default {
   name: 'THE WAITING ROOMS',
+  id: 'waiting',
+  next: 'mail',
   music: { crew: 'waiting' },
+  says: {
+    arrived: 'The waiting rooms. Call all four numbers, and the bridge comes up.',
+    called: 'Now serving. A piece of the bridge comes up, and somebody heard.',
+    allCalled: 'The bridge is up. So is everybody else.',
+    goal: 'number to call',
+    rooms: {
+      'the V.I.P. room': 'Very Inconvenienced Persons. They’ve been waiting longer, and it shows.',
+      'the hold room': 'Radio: your call is important. So is everybody’s.',
+      'the box seat': 'The box seat. Best view of the line in the house.',
+    },
+  },
   pit: { harm: 6 }, // it's right in front of him, so falling in costs less than the lake does
   start: at(0, 0, 16.4, { angle: -Math.PI / 2 }),
   look: { wall: 'hall', floor: 'slabs', ceiling: 'vault', riser: 'rock' },
@@ -257,9 +270,28 @@ export default {
       light: 1.3,
       look: { wall: 'velvet', floor: 'rug', riser: 'cracked' },
     },
+    // Behind it, for the plates. It goes to wherever the plates are.
+    {
+      name: 'the dumbwaiter',
+      corners: box(4, -1, 15.4, 1, 17),
+      floor: 3,
+      ceiling: 5.2,
+      light: 1.2,
+      look: { wall: 'column', floor: 'mat', ceiling: 'slats' },
+    },
+  ],
+  exits: [
+    { room: 'the elevator' },
+    { room: 'the dumbwaiter', to: 'feast', says: 'Room service. It’s going up.' },
   ],
 
   signs: [
+    {
+      from: on(4, 1.1, 15.4),
+      to: on(4, 2.3, 15.4),
+      heights: [4.2, 5.2],
+      lines: ['CATERING', 'STAFF ONLY'],
+    },
     ...[
       [HOLD, ['PLEASE HOLD']],
       [VIP, ['V.I.P.', 'VERY INCONVENIENCED', 'PERSONS']],
@@ -357,6 +389,7 @@ export default {
     at(WITH.side, 5.3, 21.2, { kind: 'coffee' }),
     at(WITH.side, -5.3, 21.2, { kind: 'labels' }),
     at(4, 0, 14.2, { kind: 'hardcover', needsRope: true }),
+    at(WITHOUT.side, 5.2, 18.6, { kind: 'form' }),
     at(4, 1.6, 14.4, { kind: 'terms', tool: true, needsRope: true }),
     at(4, -1.6, 14.4, { kind: 'coffee', needsRope: true }),
   ],

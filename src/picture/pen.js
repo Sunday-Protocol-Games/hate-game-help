@@ -85,6 +85,16 @@ export class Pen {
     }
   }
 
+  /** A box of colored glass. `much` is how much of the color there is, of 256, and the rest is what was there. */
+  glaze(x, y, width, height, color, much) {
+    const [left, right] = [Math.max(0, Math.round(x)), Math.min(WIDTH, Math.round(x + width))];
+    const glass = shade(ink(color), much) & 0xffffff;
+    for (let row = Math.max(0, y); row < Math.min(HEIGHT, y + height); row++) {
+      for (let at = row * WIDTH + left; at < row * WIDTH + right; at++)
+        this.memory[at] = shade(this.memory[at], 256 - much) + glass;
+    }
+  }
+
   text(text, x, y, color, size = 1) {
     eachBlock(text, (column, row) => {
       this.box(x + column * size, y + row * size, size, size, color);

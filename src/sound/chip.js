@@ -17,10 +17,24 @@ export function frequencyOf(name) {
 export class Chip {
   constructor(AudioContext) {
     this.audio = new AudioContext();
-    this.output = this.audio.createGain();
-    this.output.gain.value = VOLUME;
-    this.output.connect(this.audio.destination);
+    this.output = this.#makeOutput();
     this.static = this.#makeStatic();
+  }
+
+  /**
+   * Cuts off whatever is sounding, or is about to. What comes next has a new way out, so the end of an
+   * old note never comes back with it.
+   */
+  shut() {
+    this.output.disconnect();
+    this.output = this.#makeOutput();
+  }
+
+  #makeOutput() {
+    const output = this.audio.createGain();
+    output.gain.value = VOLUME;
+    output.connect(this.audio.destination);
+    return output;
   }
 
   get now() {

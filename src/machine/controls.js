@@ -18,13 +18,15 @@ const HELD = {
   '.': 'sideRight',
   ' ': 'fire',
   shift: 'run',
+  pageup: 'up',
+  pagedown: 'down',
   t: 'face', // turns you to the nearest person
   g: 'way', // turns you to the way on
   f: 'other', // the tool's second use
 };
-const PRESSED = { q: 'next', b: 'bell', l: 'log', o: 'options', escape: 'options' };
+const PRESSED = { q: 'next', b: 'bell', l: 'log', m: 'map', o: 'options', escape: 'options' };
 /** They're in the walkthrough, and nowhere else. None can have an O or a Q in it: those do something. */
-const CHEATS = ['supplies', 'basement'];
+export const CHEATS = ['supplies', 'basement', 'feast', 'blueprint'];
 const WHEEL_WAITS = 90; // milliseconds, because one push of a wheel is often reported as several
 // With Shift held, a 1 is a ! and a comma is a <. The place of the key on the board doesn't change.
 const PLACES = { Comma: ',', Period: '.' };
@@ -45,6 +47,7 @@ export class Controls {
   #tool = null;
   #lean = { x: 0, y: 0 };
   #look = 0;
+  #tilt = 0;
   #thumb = false;
   #isAtEdge = false;
 
@@ -77,6 +80,8 @@ export class Controls {
       turn: clamp(down('right') - down('left') + this.#lean.x),
       side: clamp(down('sideRight') - down('sideLeft')),
       look: this.#look,
+      tilt: this.#tilt,
+      up: down('up') - down('down'),
       run: Boolean(down('run')) || (Math.hypot(this.#lean.x, this.#lean.y) > 0 && this.#isAtEdge),
       fire: Boolean(down('fire')),
       other: Boolean(down('other')),
@@ -90,6 +95,7 @@ export class Controls {
     this.#tapped = {};
     this.#tool = null;
     this.#look = 0;
+    this.#tilt = 0;
     this.#wheel = 0;
     return keys;
   }
@@ -99,6 +105,7 @@ export class Controls {
     this.#tapped = {};
     this.#lean = { x: 0, y: 0 };
     this.#look = 0;
+    this.#tilt = 0;
   }
 
   /** Some browsers refuse, and then the keys still work. */
@@ -178,7 +185,9 @@ export class Controls {
       this.#wheel = Math.sign(event.deltaY);
     });
     this.#on(window, ['mousemove'], (event) => {
-      if (this.#mouseTurns) this.#look += event.movementX * MOUSE_TURN;
+      if (!this.#mouseTurns) return;
+      this.#look += event.movementX * MOUSE_TURN;
+      this.#tilt -= event.movementY * MOUSE_TURN;
     });
     this.#on(screen, ['contextmenu'], (event) => event.preventDefault());
   }

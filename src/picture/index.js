@@ -3,6 +3,7 @@
 
 import { drawBar } from './bar.js';
 import { VIEW_HEIGHT } from './caster.js';
+import { drawMap } from './map.js';
 import { HEIGHT, Pen, WIDTH } from './pen.js';
 import { View } from './view.js';
 
@@ -16,9 +17,10 @@ export function createPicture(canvas) {
   const pen = new Pen();
   const view = new View(pen);
 
-  return (game, mess, { calm, message }) => {
+  return (game, mess, { calm, message, map = 'off' }) => {
     view.draw(game, mess, { calm });
-    view.drawAim(game.isOnSomebody);
+    if (map === 'off') view.drawAim(game.isOnSomebody);
+    else drawMap(pen, game, map);
     drawEdge(pen, game);
     drawBar(pen, game, mess, message);
     context.putImageData(pen.image, 0, 0);

@@ -11,6 +11,7 @@ const TEXELS = 64; // squares of a picture to a meter
 const MOST_ROOMS = 40; // that one column looks through
 const FADES_AT = 46; // meters
 const DARKEST = 0.14;
+const NEAREST = 0.001; // to divide by, for an eye that's right on the line between two rooms
 
 /**
  * Draws the building, a column at a time. Each column starts in the room that the eye is in, and draws
@@ -24,10 +25,13 @@ export class Caster {
   constructor(memory) {
     this.memory = memory;
     this.depths = new Float32Array(WIDTH * VIEW_HEIGHT);
+    this.horizon = MIDDLE; // the row that's as high as the eye
   }
 
-  draw({ rooms }, eye, { lighting, textures, slide }) {
+  draw({ rooms }, eye, { lighting, textures, time }) {
     this.lighting = lighting;
+    // To look up is to slide everything down. A real head would tilt it as well, and nobody has ever minded.
+    this.horizon = MIDDLE + Math.round((eye.tilt ?? 0) * FOCUS);
     const [cos, sin] = [Math.cos(eye.angle), Math.sin(eye.angle)];
     const looks = rooms.map((room) => textures(room));
     this.depths.fill(Infinity);
@@ -35,14 +39,14 @@ export class Caster {
       const aside = (column + 0.5 - WIDTH / 2) / FOCUS;
       // One length of this is one meter straight ahead, so a flat wall comes out flat.
       const [across, down] = [cos - sin * aside, sin + cos * aside];
-      this.#drawColumn(column, eye, across, down, looks, slide);
+      this.#drawColumn(column, eye, across, down, looks, time);
     }
   }
 
-  #drawColumn(column, eye, across, down, looks, slide) {
+  #drawColumn(column, eye, across, down, looks, time) {
     let { room } = eye;
     let from = null;
-    let passed = 0.001;
+    let passed = 0;
     let [top, bottom] = [0, VIEW_HEIGHT];
     for (let looked = 0; looked < MOST_ROOMS && top < bottom; looked++) {
       let far = Infinity;
@@ -53,15 +57,18 @@ export class Caster {
         if (at >= passed && at < far) [far, hit] = [at, line];
       }
       if (!hit) return;
+      passed = far;
+      far = Math.max(NEAREST, far);
 
       const look = looks[room.index];
-      const ceilingAt = MIDDLE - ((room.ceiling - eye.z) * FOCUS) / far;
-      const floorAt = MIDDLE + ((eye.z - room.floor) * FOCUS) / far;
+      const ceilingAt = this.horizon - ((room.ceiling - eye.z) * FOCUS) / far;
+      const floorAt = this.horizon + ((eye.z - room.floor) * FOCUS) / far;
       const wallTop = clamp(Math.ceil(ceilingAt - 0.5), top, bottom);
       const wallBottom = clamp(Math.ceil(floorAt - 0.5), wallTop, bottom);
       const isSky = look.ceiling === look.sky;
       if (isSky) this.#drawSky(column, top, wallTop, eye.angle, look.sky);
-      else this.#drawFlat(column, top, wallTop, eye, across, down, room.ceiling, look.ceiling, 0);
+      else
+        this.#drawFlat(column, top, wallTop, eye, across, down, room.ceiling, look.ceiling, null);
       this.#drawFlat(
         column,
         wallBottom,
@@ -71,7 +78,7 @@ export class Caster {
         down,
         room.floor,
         look.floor,
-        look.flows ? slide : 0,
+        look.flows && [look.flows[0] * time, look.flows[1] * time],
       );
       [top, bottom] = [wallTop, wallBottom];
 
@@ -101,7 +108,7 @@ export class Caster {
       }
       const nextLook = looks[next.index];
       if (next.ceiling < room.ceiling) {
-        const at = MIDDLE - ((next.ceiling - eye.z) * FOCUS) / far;
+        const at = this.horizon - ((next.ceiling - eye.z) * FOCUS) / far;
         const end = clamp(Math.ceil(at - 0.5), top, bottom);
         // Two rooms that are both under the sky have no wall between them up there.
         if (isSky && nextLook.ceiling === nextLook.sky)
@@ -113,18 +120,18 @@ export class Caster {
             end,
             nextLook.upper ?? look.wall,
             nextLook.upper ? next.ceiling : room.floor,
+            look.wall,
           );
         top = end;
       }
       if (next.floor > room.floor) {
-        const at = MIDDLE + ((eye.z - next.floor) * FOCUS) / far;
+        const at = this.horizon + ((eye.z - next.floor) * FOCUS) / far;
         const start = clamp(Math.ceil(at - 0.5), top, bottom);
         this.#drawWall(wall, start, bottom, nextLook.riser, room.floor);
         bottom = start;
       }
       room = next;
       from = hit;
-      passed = far;
     }
   }
 
@@ -134,6 +141,7 @@ export class Caster {
     bottom,
     texture,
     foot,
+    over,
   ) {
     const { memory, depths } = this;
     const { width, height, colors } = texture;
@@ -147,20 +155,34 @@ export class Caster {
       : Math.floor(fromLeft * TEXELS) % width;
     const rise = far / FOCUS;
     const { sign } = line;
+    // There's one door, however high the wall over it is, and then there's only the wall.
+    const plain = texture.fits && over ? over : (texture.above ?? texture);
+    const acrossPlain = texture.fits ? Math.floor(fromLeft * TEXELS) % plain.width : across;
     for (let row = top; row < bottom; row++) {
-      const z = eye.z + (MIDDLE - row - 0.5) * rise;
+      const z = eye.z + (this.horizon - row - 0.5) * rise;
       let color = 0;
+      let isBanner = false;
       if (sign && room.look.wall && z > sign.heights[0] && z < sign.heights[1])
-        color = this.#signAt(line, along, z, room);
+        [color, isBanner] = [this.#signAt(line, along, z, room), Boolean(sign.isBanner)];
       if (!color) {
         // A picture is 4 meters tall. Above that comes another, or the same again.
         const up = Math.max(0, Math.floor((z - foot) * TEXELS));
-        const from = up < height ? colors : (texture.above ?? texture).colors;
-        color = from[(height - 1 - (up % height)) * width + across];
+        color =
+          up < height
+            ? colors[(height - 1 - up) * width + across]
+            : plain.colors[(plain.height - 1 - (up % plain.height)) * plain.width + acrossPlain];
       }
       const at = row * WIDTH + column;
-      // The lamps are low, and a high wall goes up into the dark.
-      const high = Math.max(0.2, Math.min(1.1, 1.3 - (z - room.floor) * 0.15));
+      // Heaven sees to it that its own things can be read.
+      if (isBanner) {
+        memory[at] = color;
+        depths[at] = far;
+        continue;
+      }
+      // The lamps are low, and a high wall goes up into the dark, unless it's out of doors by day.
+      const high = room.isInDaylight
+        ? 1.1
+        : Math.max(0.2, Math.min(1.1, 1.3 - (z - room.floor) * 0.15));
       memory[at] = lit(color, red * high, green * high, blue * high);
       depths[at] = far;
     }
@@ -186,16 +208,18 @@ export class Caster {
   }
 
   /** A floor or a ceiling. How far away a square of it is depends only on its row. */
-  #drawFlat(column, top, bottom, eye, across, down, height, { width, colors }, slide) {
+  #drawFlat(column, top, bottom, eye, across, down, height, { width, colors }, gone) {
     const { memory, depths } = this;
     const { now } = this.lighting;
     const drop = (eye.z - height) * FOCUS;
     const dim = height > eye.z ? Math.max(0.25, 1 - (height - eye.z) * 0.13) : 1;
+    const [goneX, goneY] = gone ? [gone[0] * TEXELS, gone[1] * TEXELS] : [0, 0];
+    // A belt's picture has arrows that point east, so it's turned whichever way the belt goes.
     const last = width - 1; // these pictures are 128 squares wide, so this is a quick remainder
     for (let row = top; row < bottom; row++) {
-      const far = drop / (row + 0.5 - MIDDLE);
-      const x = Math.floor((eye.x + across * far) * TEXELS + slide) & last;
-      const y = Math.floor((eye.y + down * far) * TEXELS + slide * 0.6) & last;
+      const far = drop / (row + 0.5 - this.horizon);
+      const x = Math.floor((eye.x + across * far) * TEXELS - goneX) & last;
+      const y = Math.floor((eye.y + down * far) * TEXELS - goneY) & last;
       const at = row * WIDTH + column;
       const here = this.lighting.at(eye.x + across * far, eye.y + down * far);
       const near = faded(far) * dim;
@@ -212,9 +236,14 @@ export class Caster {
   #drawSky(column, top, bottom, angle, { width, height, colors }) {
     const turned = angle + Math.atan((column - WIDTH / 2) / FOCUS);
     const x = Math.floor((((turned / (Math.PI * 2)) % 1) + 1) * width * 2) % width;
+    // Over the top of the picture is the picture again, upside down.
+    const up = MIDDLE - this.horizon;
     for (let row = top; row < bottom; row++) {
       this.memory[row * WIDTH + column] =
-        colors[Math.min(height - 1, Math.floor((row * height) / MIDDLE / 1.15)) * width + x];
+        colors[
+          Math.min(height - 1, Math.floor((Math.abs(row + up) * height) / MIDDLE / 1.15)) * width +
+            x
+        ];
     }
   }
 
@@ -227,7 +256,7 @@ export class Caster {
     const scale = FOCUS / far;
     return {
       x: WIDTH / 2 + (offY * cos - offX * sin) * scale,
-      y: MIDDLE + (eye.z - z) * scale,
+      y: this.horizon + (eye.z - z) * scale,
       far,
       scale,
     };

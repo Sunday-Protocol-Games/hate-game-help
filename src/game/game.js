@@ -1,8 +1,10 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
+import { Chart } from '../world/chart.js';
 import { Plan } from '../world/plan.js';
 import { Ways } from '../world/ways.js';
+import { Ally } from './ally.js';
 import { angleBetween, Player } from './player.js';
 import {
   FIRES,
@@ -23,12 +25,20 @@ import { Worker } from './worker.js';
 const SAYS_LUNCH_EVERY = 5; // seconds
 const KICKS_AT = 3; // seconds
 const DALE_WAITS = 40; // reading his work order, unless you come back with the printer first
+const ARRIVES_APART = 1.1; // meters, from anybody else
+const SITS_APART = 0.95;
 const DOOR_OPENS = 4; // meters a second
 const PICKS_UP = 0.9;
 const FLOOD_EVERY = 0.3;
+const LOOKS_EVERY = 0.1;
 const WAKES_WITHIN = 9; // meters, if they can see you
 const CALLS_WITHIN = 1.7; // meters from a NOW SERVING sign
+const WORKS_WITHIN = 2.4; // meters from something that takes a while, so that there's room to fight
 const PLATE_RISES = 1.9; // meters a second
+const PRESENTS_WITHIN = 2.3; // meters, to hand somebody a form
+const READS_FOR = 4.5; // seconds. He reads the brackets too
+const FORM_STOPS_HIM = 5;
+const BELT_LIFT = 0.1; // meters off a belt, and it has let go
 const DROPS = ['coffee', 'paper', 'labels', 'charge'];
 
 /**
@@ -52,6 +62,11 @@ export class Game {
   fires = []; // on the floor
   called = 0; // numbers, on a floor that has them
   changes = 0; // how often a wall has come down, for whoever draws the light
+  exit = null; // the way that he left by: see `exits` in a level
+  boss = null; // whoever gets up again. In the lobby, and usually, that's Dale
+  ally = null;
+  #entered = new Set(); // rooms where something has been said
+  #readAt = null;
   busy;
   harmless = false; // nobody hits back
   helpful = false; // the aim helps
@@ -63,16 +78,19 @@ export class Game {
   #floodAt = 0;
   #aim = { person: null, way: null };
 
+  #looksAt = 0; // around, for the map
   #burnsAt = 0;
   #driesAt = 0;
 
   /** `kit` is what the demon has when he comes out of the elevator: see `packUp`. */
-  constructor(level, { seed = 7, busy = 'quiet', kit } = {}) {
+  constructor(level, { seed = 7, busy = 'quiet', kit, chart } = {}) {
     this.level = level;
     this.busy = busy;
     this.#seed = seed;
     this.plan = new Plan(level);
+    for (const room of this.plan.rooms) if (room.needs && room.kind !== 'patch') room.isShut = true;
     this.ways = new Ways(this.plan);
+    this.chart = new Chart(this.plan, chart);
     this.player = new Player(level.start, this.plan);
     this.player.unpack(kit);
     this.player.unpack(level.kit);
@@ -88,11 +106,39 @@ export class Game {
     }));
     for (const { lamp } of level.lights) if (lamp) this.lamps[lamp] = this.wanted[lamp] = 1;
     this.posts = (level.posts ?? []).map((post) => ({ ...post, z: this.#shelf(post) }));
-    this.dale = level.dale ? new Worker({ kind: 'dale', ...level.dale }, this) : null;
+    const boss = level.boss ?? (level.dale && { kind: 'dale', ...level.dale });
+    if (boss) this.boss = new Worker(boss, this);
+    if (level.ally) this.ally = new Ally(level.ally, this);
     this.tools = new Toolbox(this);
     this.safe = { ...level.start };
     this.toPlayer = this.ways.flood(this.player);
     if (!level.dale) this.#findTheCrew(kit);
+  }
+
+  get dale() {
+    return this.boss?.isDale ? this.boss : null;
+  }
+
+  /** Whether there's somebody here who gets up again, and will. */
+  get isBossHere() {
+    const { boss } = this;
+    return Boolean(
+      boss && this.workers.includes(boss) && !this.isBossBeaten && boss.mood !== 'waiting',
+    );
+  }
+
+  get isBossBeaten() {
+    return this.boss?.mood === 'seated';
+  }
+
+  /** Whether the archangel has the form in his hand. Everybody waits to see what he'll do. */
+  get isReading() {
+    return this.#readAt !== null;
+  }
+
+  /** How often he has to go down before he stays there. */
+  get bossTimes() {
+    return this.level.boss?.fixes.length ?? FIXES.length;
   }
 
   /** What goes down in the elevator with him. */
@@ -105,6 +151,7 @@ export class Game {
       tool: player.tool,
       hasHardcover: player.hasHardcover,
       hasCrackedTheDesk: player.hasCrackedTheDesk,
+      forms: player.forms,
       cameThrough: tools.volumes.length > 0, // the floor, that is
     };
   }
@@ -112,7 +159,7 @@ export class Game {
   /** On a floor without Dale, they're all here from the start. */
   #findTheCrew(kit) {
     this.stage = 'after';
-    this.#bring(this.level.later, false);
+    this.#bring(this.level.later ?? [], false);
     // The Tax Code is so heavy that it goes through.
     if (kit?.cameThrough) this.tools.landOn(this.workers.slice(0, 4));
   }
@@ -120,7 +167,7 @@ export class Game {
   /** As many of them as the morning has. */
   #bring(crew, isAwake) {
     for (const one of crew.slice(0, Math.ceil(crew.length * this.morning.later))) {
-      const worker = new Worker(one, this);
+      const worker = this.#arrive(one);
       if (isAwake) worker.begin();
       this.workers.push(worker);
       if (this.tools.codeAt !== null) worker.crush();
@@ -132,7 +179,7 @@ export class Game {
   }
 
   get crewSize() {
-    return this.workers.filter(({ isDale }) => !isDale).length;
+    return this.workers.filter(({ isBoss }) => !isBoss).length;
   }
 
   /** The same numbers every time, so that a test can play the same game twice. */
@@ -147,7 +194,7 @@ export class Game {
 
   tell(name, about = this.player, more = {}) {
     const { x, y, z } = about;
-    this.#events.push({ name, x, y, z, about, ...more });
+    this.#events.push({ name, x, y, z, about, says: this.level.says?.[name], ...more });
   }
 
   takeEvents() {
@@ -176,16 +223,36 @@ export class Game {
       this.#floodAt = this.time + FLOOD_EVERY;
       this.toPlayer = this.ways.flood(player);
     }
+    if (this.time > this.#looksAt) {
+      this.#looksAt = this.time + LOOKS_EVERY;
+      this.chart.look(player, this.places);
+    }
     for (const worker of this.workers) worker.step(TICK);
+    this.ally?.step(TICK);
+    this.#ride();
     this.tools.step();
     this.#wakeCrew();
     this.#callNumbers();
+    this.#unlock();
+    this.#expectTheBoss();
+    this.#leave();
     this.#mindTheLake();
     this.#burn();
     this.#moveShots();
     this.#moveDoors();
     this.#lightLamps();
     this.#tellTheStory();
+  }
+
+  /** What a map would have on it: whatever there is to do, and the ways out. */
+  get places() {
+    const { callers, openCallers, level } = this;
+    const goals = callers
+      .map((one, number) => ({ one, name: `goal ${number}` }))
+      .filter(({ one }) => !one.isHidden || one.isCalled || openCallers.includes(one))
+      .map(({ one: { x, y, z, isCalled }, name }) => ({ name, x, y, z, isDone: isCalled }));
+    const { x, y } = level.elevator;
+    return [...goals, { name: 'way out', x, y, z: this.#shelf({ x, y }), isWay: true }];
   }
 
   // What happens, and when.
@@ -201,7 +268,7 @@ export class Game {
     }
     if (this.stage === 'kicked') {
       const hasPrinter = this.player.tools.has('printer');
-      const isBothered = this.dale.patience < this.dale.most;
+      const isBothered = this.dale.mood !== 'waiting';
       if (hasPrinter || isBothered || this.time > DALE_WAITS) {
         this.stage = 'dale';
         this.dale.begin();
@@ -216,33 +283,116 @@ export class Game {
     const { player } = this;
     const eye = { x: player.x, y: player.y, z: player.eye };
     for (const worker of this.workers) {
-      if (worker.mood !== 'waiting' || worker.isDale) continue;
+      if (worker.mood !== 'waiting' || worker.isBoss) continue;
       const isNear = farFrom(worker, player) < WAKES_WITHIN && this.plan.sees(eye, worker.chest);
       if (isNear || worker.wakes === player.room.name) worker.begin();
     }
     if (player.room.name === this.level.wayOn) this.hasGoneOn = true;
-    if (player.room.name === 'the elevator' && !this.isOnBreak) {
-      this.stage = 'done';
-      this.tell('elevator');
+    const says = this.level.says?.rooms?.[player.room.name];
+    if (!says || this.#entered.has(says)) return;
+    this.#entered.add(says);
+    this.tell('noticed', player, { says });
+  }
+
+  #leave() {
+    if (this.stage !== 'after' || this.isOnBreak) return;
+    const { exits = [{ room: 'the elevator' }] } = this.level;
+    this.exit = exits.find(({ room }) => room === this.player.room.name) ?? null;
+    if (!this.exit) return;
+    this.stage = 'done';
+    this.tell('elevator', this.player, this.exit.says ? { says: this.exit.says } : {});
+  }
+
+  /** Belts carry whoever stands on them, and a vent throws them at the ceiling. */
+  #ride() {
+    for (const one of [this.player, ...this.workers]) {
+      const { belt, lifts, floor } = one.room;
+      if ((!belt && !lifts) || one.mood === 'seated' || one.floats || one.z > floor + BELT_LIFT)
+        continue;
+      if (belt) this.plan.move(one, belt[0] * TICK, belt[1] * TICK);
+      else if (one === this.player && one.speedZ <= 0) {
+        one.fly(one.angle, 0, lifts);
+        this.tell('lifted');
+      }
     }
   }
 
-  /** Now serving. A piece of the bridge comes up, and somebody has heard. */
+  /** A door that needs something opens for good once it has it, and so does a wall that has Dale. */
+  #unlock() {
+    for (const room of this.plan.rooms) {
+      const { needs, kind } = room;
+      if (!needs || room.isUnlocked) continue;
+      if (this.called < (needs.called ?? 0) || (needs.boss && !this.isBossBeaten)) continue;
+      room.isUnlocked = true;
+      const [x, y] = middleOf(room);
+      if (kind !== 'door') room.opening = true;
+      if (kind !== 'patch') {
+        room.isShut = false;
+        this.ways.survey();
+      }
+      this.tell('unlocked', { x, y, z: room.floor + 1 }, room.says ? { says: room.says } : {});
+    }
+  }
+
+  /** He turns up when enough has been done, or when somebody walks in on him. */
+  #expectTheBoss() {
+    const { boss, level, player } = this;
+    if (!level.boss || this.stage !== 'after') return;
+    if (!this.workers.includes(boss)) {
+      const { called, room } = level.boss.comes;
+      if (room ? player.room.name !== room : this.called < called) return;
+      this.workers.push(boss);
+      boss.begin();
+      this.tell('bossComes', boss);
+      if (this.tools.codeAt !== null) boss.crush();
+    }
+    if (!boss.isUntouchable) return;
+    if (this.#readAt === null) {
+      if (this.called < this.callers.length || farFrom(boss, player) > PRESENTS_WITHIN) return;
+      this.#readAt = this.time;
+      boss.read();
+      this.shots = [];
+      this.tell('presented', boss);
+      for (const worker of this.workers) if (worker !== boss) worker.stop();
+    } else if (this.time > this.#readAt + READS_FOR) {
+      this.stage = 'done';
+      this.tell('signed', boss);
+    }
+  }
+
+  /** What can be done now. Some things can only be done after others. */
+  get openCallers() {
+    return this.callers.filter(({ isCalled, after = 0 }) => !isCalled && this.called >= after);
+  }
+
+  /**
+   * What there is to do on a floor: numbers to call, levers to pull, a word to sew back on. Walk up to
+   * one, and it's done, or it `takes` some seconds of standing there. Something opens, and somebody hears.
+   */
   #callNumbers() {
     const { player } = this;
-    for (const caller of this.callers) {
-      if (caller.isCalled || farFrom(caller, player) > CALLS_WITHIN) continue;
+    this.working = null;
+    for (const caller of this.openCallers) {
+      const near = caller.takes ? WORKS_WITHIN : CALLS_WITHIN;
+      if (farFrom(caller, player) > near || Math.abs(caller.z - player.z) > 1.3) continue;
+      if (caller.takes) {
+        this.working = caller;
+        if (!caller.part) this.tell('working', caller);
+        caller.part = Math.min(1, (caller.part ?? 0) + TICK / caller.takes);
+        if (caller.part < 1) continue;
+      }
       caller.isCalled = true;
-      const [plate] = this.plan.rooms.filter(({ kind, isUp }) => kind === 'plate' && !isUp);
-      plate.isUp = true;
+      const plate = this.plan.rooms.find(({ kind, isUp }) => kind === 'plate' && !isUp);
+      if (plate) plate.isUp = true;
       caller.number = ++this.called;
       if (caller.dims) this.wanted[caller.dims] = 0.12;
-      this.tell('called', caller);
-      this.#bring(caller.brings, true);
+      this.tell('called', caller, caller.says ? { says: caller.says } : {});
+      this.#bring(caller.brings ?? [], true);
       if (this.called < this.callers.length) continue;
-      this.#bring(this.level.lastCall, true);
+      this.#bring(this.level.lastCall ?? [], true);
       this.tell('allCalled');
     }
+    if (this.working?.isCalled) this.working = null;
   }
 
   /** A fire on the floor. If there are too many, the oldest has burned long enough. */
@@ -298,7 +448,7 @@ export class Game {
 
   #sendCrew(which) {
     for (const one of this.level.crew[which].slice(0, this.morning.crew[which])) {
-      const worker = new Worker(one, this);
+      const worker = this.#arrive(one);
       worker.begin();
       this.workers.push(worker);
     }
@@ -306,6 +456,7 @@ export class Game {
 
   /** Whenever he succeeds at anything, he finds something else that needs doing. */
   whileHeIsInThere(dale) {
+    if (this.level.boss) return this.#fixSomething(dale);
     const fix = FIXES[dale.timesDown - 1];
     this.tell(fix, dale);
     if (fix === 'lights') this.wanted.lobby = 0.25;
@@ -319,6 +470,16 @@ export class Game {
     return fix;
   }
 
+  /** The same, on any floor but the lobby, where it's written down in the level. */
+  #fixSomething(boss) {
+    const { fixes } = this.level.boss;
+    const { says, dims, brings = [] } = fixes[Math.min(boss.timesDown, fixes.length) - 1];
+    this.tell('fix', boss, { says });
+    if (dims) this.wanted[dims] = 0.25;
+    this.#bring(brings, true);
+    return boss.timesDown >= fixes.length ? 'lunch' : 'fix';
+  }
+
   /** They were always hollow. */
   leaveRemains({ x, y, z, kind, size, room }) {
     const left = { x, y, z, kind, size, room, isScattered: false };
@@ -327,8 +488,34 @@ export class Game {
     return left;
   }
 
+  /** A chair, or when they're all taken, some of the floor beside one. */
   takeSeat() {
-    return this.level.seats[this.#seats++ % this.level.seats.length];
+    const { seats } = this.level;
+    const number = this.#seats++;
+    const seat = seats[number % seats.length];
+    if (number < seats.length) return seat;
+    const seated = this.workers.filter(({ mood }) => mood === 'seated');
+    return this.#roomBeside(seat, SITS_APART, [...seated, ...seats]);
+  }
+
+  /** Somebody new, where the level says, or as near to it as there's room. */
+  #arrive(one) {
+    const others = this.workers.filter(({ mood }) => mood !== 'seated' && mood !== 'down');
+    return new Worker({ ...one, ...this.#roomBeside(one, ARRIVES_APART, others) }, this);
+  }
+
+  /** The place itself if it's free, and otherwise around and around it, in the same room, until one is. */
+  #roomBeside({ x, y }, apart, others) {
+    const { plan, ways } = this;
+    const room = plan.roomAt(x, y);
+    const isFree = (at) => others.every((other) => farFrom(at, other) >= apart);
+    if (isFree({ x, y })) return { x, y };
+    for (let turn = 1; turn < 160; turn++) {
+      const far = 0.42 * Math.sqrt(turn) * apart;
+      const at = { x: x + Math.cos(turn * 2.4) * far, y: y + Math.sin(turn * 2.4) * far };
+      if (plan.roomAt(at.x, at.y) === room && ways.isOpen(at) && isFree(at)) return at;
+    }
+    return { x, y };
   }
 
   // The player.
@@ -348,12 +535,12 @@ export class Game {
     return this.inFront(reach ?? 20, cone || 0.05).length > 0;
   }
 
-  /** The nearest person who could be hit from here. */
+  /** The nearest person who could be hit from here, and would mind. */
   nearest() {
     const { player } = this;
     const from = { x: player.x, y: player.y, z: player.eye };
     return this.workers
-      .filter((worker) => worker.isBusy && this.plan.sees(from, worker.chest))
+      .filter((one) => one.isBusy && !one.isUntouchable && this.plan.sees(from, one.chest))
       .sort((a, b) => farFrom(player, a) - farFrom(player, b))[0];
   }
 
@@ -371,18 +558,25 @@ export class Game {
       if (more) return { what: more.kind, to: more };
     }
     // Not whoever is on an island, or up on something. They can be seen, and that's all.
-    const busy = this.workers.filter((one) => one.isBusy && this.#canGetTo(one));
+    const busy = this.workers.filter(
+      (one) => one.isBusy && !one.isUntouchable && this.#canGetTo(one),
+    );
     const [first] = busy.sort((a, b) => farFrom(player, a) - farFrom(player, b));
     if (first) return { what: 'person', to: first };
     if (this.stage !== 'after') return null;
     const waiting = this.workers.filter((one) => one.mood === 'waiting' && one.holdsTheLift);
     const inTheWay = waiting.sort((a, b) => farFrom(player, a) - farFrom(player, b))[0];
     if (inTheWay) return { what: 'person', to: inTheWay };
-    const [caller] = this.callers
-      .filter((one) => !one.isCalled)
+    if (this.isBossHere && this.boss.isUntouchable && !this.openCallers.length)
+      return { what: 'form', to: this.boss };
+    const [caller] = this.openCallers
+      .filter((one) => this.#canGetTo(one))
       .sort((a, b) => this.#stepsTo(a) - this.#stepsTo(b));
     if (caller) return { what: 'number', to: caller };
-    return { what: 'elevator', to: this.level.elevator };
+    const { boss, level } = this;
+    if (level.boss && !this.isBossBeaten && !this.workers.includes(boss))
+      return { what: 'person', to: boss };
+    return { what: 'elevator', to: level.elevator };
   }
 
   /** On foot, that is, and without going through a door that Dale has a chair against. */
@@ -423,12 +617,14 @@ export class Game {
         this.coffees++;
       }
       if (thing.kind === 'hardcover') player.hasHardcover = true;
+      if (thing.kind === 'form') player.forms++;
+      if (thing.kind === 'cake') player.patience = PLAYER.patience;
       if (thing.tool) player.take(thing.kind);
       else if (SUPPLIES[thing.kind]) {
         if (player.supplies[thing.kind] >= SUPPLIES[thing.kind].most) return true;
         player.add(thing.kind);
       }
-      this.tell(`got ${thing.kind}`, thing);
+      this.tell(`got ${thing.kind}`, thing, thing.says ? { says: thing.says } : {});
       return false;
     });
   }
@@ -494,7 +690,7 @@ export class Game {
     const from = { x: player.x, y: player.y, z: player.eye };
     return this.workers
       .filter((worker) => {
-        if (!worker.canBeHit && !(worker.isDale && worker.mood === 'waiting')) return false;
+        if (!worker.canBeHit) return false;
         const far = farFrom(player, worker);
         const to = Math.atan2(worker.y - player.y, worker.x - player.x);
         const off = Math.abs(angleBetween(player.angle, to)) - Math.atan2(worker.broad, far);
@@ -505,7 +701,14 @@ export class Game {
 
   /** Nothing can be done to somebody who is at lunch, so say so, now and then. */
   mindHisLunch() {
-    const { dale, player } = this;
+    const { dale, ally, player } = this;
+    if (ally && this.time > this.#saidLunchAt + SAYS_LUNCH_EVERY && !this.isOnSomebody) {
+      const off = angleBetween(player.angle, Math.atan2(ally.y - player.y, ally.x - player.x));
+      if (farFrom(ally, player) < 9 && Math.abs(off) < 0.2) {
+        this.#saidLunchAt = this.time;
+        this.tell('ours', ally);
+      }
+    }
     if (dale?.mood !== 'seated' || this.time < this.#saidLunchAt + SAYS_LUNCH_EVERY) return;
     const off = angleBetween(player.angle, Math.atan2(dale.y - player.y, dale.x - player.x));
     if (farFrom(dale, player) > 12 || Math.abs(off) > 0.25) return;
@@ -516,7 +719,14 @@ export class Game {
   /** Somebody has got on your nerves. */
   bother(harm, by) {
     const { player } = this;
-    if (this.isOver || this.harmless) return;
+    if (this.isOver || this.harmless || this.isReading) return;
+    // He can't pass a blank form without stopping to see whether it's filled in.
+    if (by.isUntouchable && player.forms > 0) {
+      player.forms--;
+      by.stun(FORM_STOPS_HIM);
+      this.tell('blankForm', by);
+      return;
+    }
     const from = Math.atan2(by.y - player.y, by.x - player.x);
     if (player.hasHardcover) {
       player.hasHardcover = false;
@@ -567,6 +777,28 @@ export class Game {
     this.tell(shot, { x, y, z });
   }
 
+  /** Somebody on our side, at somebody who isn't. */
+  shootFor(from, to, harm) {
+    const [x, y, z] = [from.x, from.y, from.z + from.size * 0.5];
+    const far = Math.max(1, Math.hypot(to.x - x, to.y - y));
+    const speed = 13;
+    this.shots.push({
+      kind: 'estimate',
+      x,
+      y,
+      z,
+      speedX: ((to.x - x) / far) * speed,
+      speedY: ((to.y - y) / far) * speed,
+      speedZ: ((to.chest.z - z) / far) * speed,
+      harm,
+      left: 45,
+      isOurs: true,
+      ours: harm,
+      from: { x, y },
+    });
+    this.tell('estimate', from);
+  }
+
   #moveShots() {
     const { player, plan } = this;
     this.shots = this.shots.filter((shot) => {
@@ -592,7 +824,7 @@ export class Game {
             farFrom(one, shot) < one.broad &&
             Math.abs(shot.z - one.chest.z) < one.size * 0.6,
         );
-        hit?.take(6, 6, player);
+        hit?.take(shot.ours ?? 6, 6, shot.from ?? player);
         return !hit && farFrom(player, shot) < 45;
       }
       const beside = farFrom(player, shot) < player.radius + 0.18;
@@ -608,7 +840,7 @@ export class Game {
         this.bother(shot.harm, by);
         return false;
       }
-      return shot.z > -4 && farFrom(player, shot) < 45;
+      return shot.z > -9 && farFrom(player, shot) < 45;
     });
   }
 
@@ -639,7 +871,8 @@ export class Game {
   }
 
   /** The closet's back door is Dale's until lunch, and the elevator is the crew's until they're done. */
-  #isUnlocked({ locked }) {
+  #isUnlocked({ locked, isShut }) {
+    if (isShut) return false;
     if (!locked) return true;
     if (this.stage !== 'after') return this.stage === 'done';
     if (locked === 'dale') return true;

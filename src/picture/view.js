@@ -3,8 +3,8 @@
 
 import { hands } from '../../content/art/hands.js';
 import { helper, parts, person, pillar } from '../../content/art/people.js';
-import { caller, things, volume } from '../../content/art/things.js';
-import { ceilings, floors, sign, walls } from '../../content/art/walls.js';
+import { caller, goal, things, volume } from '../../content/art/things.js';
+import { banner, ceilings, floors, sign, SKIES, walls } from '../../content/art/walls.js';
 import { KIND_LIST } from '../mess/index.js';
 import { angleBetween } from '../game/player.js';
 import { PEOPLE, SCROLL } from '../game/rules.js';
@@ -59,9 +59,20 @@ const SIZES = {
   flame: 0.5,
   lift: 3.4,
   hardcover: 0.8,
+  form: 0.75,
+  cake: 0.8,
+  word: 1.5,
+  diner: 1.8,
+  truck: 3.6,
+  sheet: 1.2,
+  note: 0.6,
+  blade: 0.75,
+  bracket: 0.6,
 };
+const GOAL = 1.7;
 const VOLUME = 2.7;
 const SINKS = 1.4;
+const LAVA = [-0.11, -0.066];
 const CALLER = 2.5;
 const GUEST = 0.9;
 const FIRES_LIT = 8; // that throw light. More of them would be slow, and no brighter
@@ -77,7 +88,7 @@ const TOO_NEAR = 0.8; // meters; whoever is nearer than this would be the whole 
 
 const textures = createAlbum((name) => {
   const [kind, which] = name.split(':');
-  if (which === 'sky') return toSquares(256, 128, ceilings.sky, { seed: 7, scale: 2 });
+  if (SKIES.includes(which)) return toSquares(256, 128, ceilings[which], { seed: 7, scale: 2 });
   if (kind !== 'wall') {
     const draw = { floor: floors, ceiling: ceilings }[kind][which];
     return withGlow(toSquares(64, 64, draw, { seed: 5, scale: FINER }));
@@ -86,7 +97,7 @@ const textures = createAlbum((name) => {
   // One door, however wide the doorway is; and plain stone above whatever is at eye level.
   return {
     ...wall,
-    fits: which === 'door',
+    fits: ['door', 'hatch'].includes(which),
     above: which === 'hall' ? textures('wall:basalt') : null,
   };
 });
@@ -132,7 +143,7 @@ const people = createAlbum((name) => {
     grime(art);
   };
   // As many squares to a meter for everybody, and few enough to count.
-  const scale = (PEOPLE[kind].size * PERSON_SQUARES) / 64;
+  const scale = ((PEOPLE[kind] ?? PEOPLE.drywaller).size * PERSON_SQUARES) / 64;
   return toSquares(64, 64, inFirelight(draw), { scale, seed: 3, shades: 20 });
 });
 const pieces = createAlbum((name) => {
@@ -145,9 +156,14 @@ const pieces = createAlbum((name) => {
   );
 });
 const standing = createAlbum((name) => {
-  const [kind, number] = name.split(':');
+  const [kind, number, isDone] = name.split(':');
   const numbered = { volume, caller }[kind];
-  const draw = numbered ? (art) => numbered(art, Number(number)) : things[kind];
+  const draw =
+    kind === 'goal'
+      ? (art) => goal(art, number, isDone === 'done')
+      : numbered
+        ? (art) => numbered(art, Number(number))
+        : things[kind];
   return withGlow(toSquares(64, 64, inFirelight(draw), { scale: 1.2, shades: 16 }));
 });
 const held = createAlbum((name) => {
@@ -166,9 +182,43 @@ const light = createAlbum((name) =>
 );
 const bits = KIND_LIST.map((bit) => ({ ...bit, inks: bit.colors.map(ink) }));
 
+const POSES = [
+  'stand',
+  'left',
+  'right',
+  'reach',
+  'flinch',
+  'down',
+  'sit',
+  'back',
+  'backLeft',
+  'backRight',
+];
+
+/** Everybody who could turn up on a floor, and whatever they'd do. */
+function castOf({ crew = [], later = [], callers = [], lastCall = [], boss, dale, ally }) {
+  const all = [
+    ...crew.flat(),
+    ...later,
+    ...callers.flatMap(({ brings = [] }) => brings),
+    ...lastCall,
+    ...(boss?.fixes ?? []).flatMap(({ brings = [] }) => brings),
+    ...(boss ? [boss] : []),
+    ...(dale || ally ? [{ kind: 'dale' }] : []),
+  ];
+  const kinds = new Set(all.flatMap(({ kind }) => [kind, PEOPLE[kind].without ?? kind]));
+  const shots = new Set([...kinds].map((kind) => PEOPLE[kind]?.shot).filter(Boolean));
+  return [
+    ...[...kinds].flatMap((kind) => POSES.map((pose) => () => people(`${kind}:${pose}`))),
+    ...[...shots, 'dizzy', 'boom', 'flame'].map((name) => () => standing(name)),
+  ];
+}
+
 /** What the demon sees. */
 export class View {
   #looks = new WeakMap();
+  #level = null;
+  #toPaint = [];
 
   constructor(pen) {
     this.pen = pen;
@@ -184,14 +234,16 @@ export class View {
       y: player.y,
       z: player.eye + shaken,
       angle: player.angle,
+      tilt: player.tilt,
       room: player.room,
     };
+    this.#paintAhead(game.level);
     this.#light(game, mess);
-    this.#hangSigns(plan);
+    this.#hangSigns(plan, game.called);
     this.caster.draw(plan, eye, {
       lighting: this.lighting,
       textures: (room) => this.#lookOf(room),
-      slide: calm ? 0 : time * 7,
+      time: calm ? 0 : time,
     });
     this.#drawEverybody(game, mess, eye);
     this.#drawTools(game, eye);
@@ -243,28 +295,46 @@ export class View {
     this.lighting.update(lamps, [...pillars, ...flying, ...booms, ...burning]);
   }
 
-  #hangSigns({ lines }) {
+  /**
+   * To paint somebody takes a few hundredths of a second, which can be seen if it's done when he comes
+   * through the door. So they're painted one at a time, from the moment that the floor begins.
+   */
+  #paintAhead(level) {
+    if (level !== this.#level) [this.#level, this.#toPaint] = [level, castOf(level)];
+    this.#toPaint.shift()?.();
+  }
+
+  /** Paints each sign once, and again if there's something to `then` add to it. */
+  #hangSigns({ lines }, called = 0) {
     for (const { sign: one } of lines) {
-      if (!one || one.picture) continue;
+      if (!one) continue;
+      const words = one.then && called >= one.then.called ? one.then.lines : one.lines;
+      if (one.painted === words) continue;
+      one.painted = words;
       const wide = Math.round(
         Math.hypot(one.to[0] - one.from[0], one.to[1] - one.from[1]) * SIGN_SQUARES,
       );
       const tall = Math.round((one.heights[1] - one.heights[0]) * SIGN_SQUARES);
-      one.picture = toSquares(wide, tall, (art) => sign(art, one.lines, wide, tall));
+      one.picture = toSquares(wide, tall, (art) =>
+        (one.isBanner ? banner : sign)(art, words, wide, tall),
+      );
     }
   }
 
   #lookOf(room) {
     if (!this.#looks.has(room)) {
       const { wall, floor, ceiling, upper, riser } = room.look;
+      const sky = SKIES.find((one) => one === ceiling || one === wall) ?? 'sky';
+      const isSky = SKIES.includes(wall);
       this.#looks.set(room, {
-        wall: wall === 'sky' ? textures('ceiling:sky') : textures(`wall:${wall}`),
+        wall: textures(`${isSky ? 'ceiling' : 'wall'}:${wall}`),
         floor: textures(`floor:${floor}`),
         ceiling: textures(`ceiling:${ceiling}`),
         upper: upper && textures(`wall:${upper}`),
         riser: textures(`wall:${riser}`),
-        sky: textures('ceiling:sky'),
-        flows: floor === 'fire',
+        sky: textures(`ceiling:${sky}`),
+        // How fast the floor goes by, in meters a second. A belt's arrows point along it.
+        flows: room.belt ?? (floor === 'fire' ? LAVA : null),
       });
     }
     return this.#looks.get(room);
@@ -293,8 +363,12 @@ export class View {
       });
     for (const { x, y, kind } of level.guests ?? [])
       add({ x, y, size: PEOPLE[kind].size * GUEST, picture: people(`${kind}:sit`) });
-    for (const { x, y, z, number = 0 } of game.callers)
-      add({ x, y, z, picture: standing(`caller:${number}`), size: CALLER, bright: 230 });
+    for (const one of game.callers) {
+      const { x, y, z, look, number = 0, isCalled, isHidden } = one;
+      if (isHidden && !game.openCallers.includes(one) && !isCalled) continue;
+      const name = look ? `goal:${look}${isCalled ? ':done' : ''}` : `caller:${number}`;
+      add({ x, y, z, picture: standing(name), size: look ? GOAL : CALLER, bright: 230 });
+    }
     // A fire grows, and dies down, and doesn't flicker.
     for (const { x, y, z, until } of game.fires) {
       const size = Math.min(1, (until - time) * 1.2) * (0.6 + Math.sin(time * 5 + x * 3) * 0.08);
@@ -319,7 +393,9 @@ export class View {
         add({ x, y, z: z - size / 2, picture: standing('boom'), size, glow: 0.95 * (1 - age) });
     }
     for (const { x, y, z, kind, size, isScattered } of remains)
-      if (!isScattered) add({ x, y, z, size, picture: people(`${kind}:down`) });
+      if (!isScattered)
+        add({ x, y, z, size, picture: people(`${PEOPLE[kind].without ?? kind}:down`) });
+    if (game.ally) add(this.#person(game.ally, eye, time));
     for (const worker of workers) {
       const isRemains = worker.remains && worker.mood === 'down';
       if (worker.isApart || isRemains) continue;
@@ -367,7 +443,7 @@ export class View {
   }
 
   #person(worker, eye, time) {
-    const { x, y, kind, mood, size, walked, isWrong, floats = 0 } = worker;
+    const { x, y, look: kind, mood, size, walked, isWrong, floats = 0 } = worker;
     // Whatever flies goes up and down a little, unless it has been stopped.
     const isUp = floats && !['down', 'seated'].includes(mood);
     const z =
@@ -381,6 +457,7 @@ export class View {
         waiting: 'stand',
         looking: 'stand',
         windup: 'reach',
+        dashing: 'reach',
         flinching: 'flinch',
         down: 'down',
         seated: 'sit',

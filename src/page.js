@@ -3,9 +3,12 @@
 
 import { Machine } from './machine/index.js';
 import { Menu } from './menu/index.js';
+import { Shredder } from './shred/index.js';
 
 const find = (selector) => document.querySelector(selector);
 const face = find('#face');
+const mapButton = find('#open-map');
+const shredder = new Shredder(find('.view'));
 
 const machine = new Machine(
   {
@@ -17,22 +20,41 @@ const machine = new Machine(
     other: find('#other'),
     log: find('#log ol'),
   },
-  { onPause: openMenu, onEnd: showEnd },
+  {
+    onPause: openMenu,
+    onEnd: (...result) => shredTo(() => showEnd(...result)),
+    onMove: shredTo,
+    onMap: (isOpen) => mapButton.setAttribute('aria-pressed', String(isOpen)),
+    isHeld: () => shredder.isRunning,
+  },
 );
 
 const menu = new Menu(find('#menu'), {
-  begin(busy, byMouse) {
-    machine.setOptions({ busy });
-    machine.reset();
-    play(byMouse);
+  begin(busy, byMouse, episode) {
+    shredTo(() => {
+      machine.setOptions({ busy });
+      machine.reset(episode);
+      play(byMouse);
+    });
+  },
+  saved: () => machine.saved,
+  carry(byMouse) {
+    shredTo(() => {
+      machine.carryOn();
+      play(byMouse);
+    });
   },
   next(byMouse) {
-    machine.goDown();
-    play(byMouse);
+    shredTo(() => {
+      machine.goDown();
+      play(byMouse);
+    });
   },
   again(byMouse) {
-    machine.tryAgain();
-    play(byMouse);
+    shredTo(() => {
+      machine.tryAgain();
+      play(byMouse);
+    });
   },
   back: play,
   change(name, isOn) {
@@ -45,21 +67,32 @@ const menu = new Menu(find('#menu'), {
   blip: (name) => machine.blip(name),
 });
 
+/** From one thing to another. Going back to the desk, or to a page of the menu, only takes a moment. */
+function shredTo(change) {
+  shredder.over(change);
+  if (shredder.isRunning) machine.blip('shred');
+}
+
 function play(byMouse) {
+  mapButton.disabled = false;
   menu.isGoing = true;
   menu.close();
   machine.run();
+  face.setAttribute('aria-label', `${machine.level.name}. Press L for what is around you.`);
   face.focus({ preventScroll: true });
   if (byMouse && matchMedia('(pointer: fine)').matches) machine.controls.takeMouse();
 }
 
 function openMenu() {
+  shredder.stop();
+  mapButton.disabled = true;
   machine.pause();
   if (!menu.isOpen) menu.open();
 }
 
-function showEnd({ isOnBreak, served, crewSize, coffees, complaints, time }, mess) {
+function showEnd({ isOnBreak, served, crewSize, coffees, complaints, time, player }, mess) {
   machine.pause();
+  mapButton.disabled = true;
   const minutes = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
   const rows = [
     ['Served', `${served}/${crewSize}`],
@@ -67,9 +100,24 @@ function showEnd({ isOnBreak, served, crewSize, coffees, complaints, time }, mes
     ['Coffee', coffees],
     ['Time', minutes],
   ];
+  if (player.forms) rows.push(['Blank forms', player.forms]);
   if (mess.interference || mess.bloody) rows.push(['Mess', `${mess.percent}%`]);
-  menu.showEnd({ ending: isOnBreak ? 'onBreak' : `floor${machine.floor + 1}`, rows });
+  menu.showEnd({ ending: isOnBreak ? 'onBreak' : machine.level.id, rows });
 }
 
 find('#open-menu').addEventListener('click', openMenu);
+mapButton.addEventListener('click', () => {
+  machine.turnMap();
+  face.focus({ preventScroll: true });
+});
+// Whoever was still using a tool when the floor ended would choose the first thing on the page.
+addEventListener(
+  'keydown',
+  (event) => {
+    if (!shredder.isRunning || !menu.isOpen || ![' ', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  },
+  { capture: true },
+);
 menu.open();

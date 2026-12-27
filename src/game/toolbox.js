@@ -10,6 +10,8 @@ const HAND = 0.35; // meters below the eye, which is where everything is thrown 
  * What each tool does. `use` is the first button and `useOther` the second, and `step` looks after
  * whatever is still in the air: a canister, a hook, a rope across a door, and the Tax Code.
  */
+const MEANT = { reach: 24, cone: 0.08 };
+
 export class Toolbox {
   canisters = [];
   ropes = [];
@@ -118,7 +120,7 @@ export class Toolbox {
     const to = target && (!post || far(target) < far(post)) ? target : post;
     if (!to) return;
     // A small one comes to you, and you go to a big one, or to a post.
-    this.line = { to, isPulling: to === target && !target.isDale, until: game.time + HOOK.most };
+    this.line = { to, isPulling: to === target && !target.isBoss, until: game.time + HOOK.most };
   }
 
   /** From wall to wall, at the height of a shin. */
@@ -153,12 +155,18 @@ export class Toolbox {
     this.#throwCanister(how, true);
   }
 
+  /** It goes where he's looking. If somebody is there, whoever threw it meant them, whatever their height. */
   #throwCanister({ speed }, sticks) {
-    const { angle } = this.player;
+    const { angle, tilt } = this.player;
+    const [target] = tilt ? this.game.inFront(MEANT.reach, MEANT.cone) : [];
+    const rise = target
+      ? (target.chest.z - this.hand.z) / Math.max(1, farFrom(target, this.player))
+      : tilt;
     this.canisters.push({
       ...this.hand,
       speedX: Math.cos(angle) * speed,
       speedY: Math.sin(angle) * speed,
+      speedZ: rise * speed,
       sticks,
       isStuck: false,
     });
@@ -233,8 +241,14 @@ export class Toolbox {
     this.canisters = this.canisters.filter((one) => {
       if (one.isDue) return this.#blowUp(one);
       if (one.isStuck) return true;
-      const to = { x: one.x + one.speedX * TICK, y: one.y + one.speedY * TICK, z: one.z };
-      const part = plan.reach(one, to);
+      const to = {
+        x: one.x + one.speedX * TICK,
+        y: one.y + one.speedY * TICK,
+        z: one.z + one.speedZ * TICK,
+      };
+      const { floor, ceiling } = plan.roomAt(to.x, to.y) ?? { floor: -Infinity, ceiling: Infinity };
+      // The plan only knows about walls, so the floor and the ceiling are looked at here.
+      const part = to.z <= floor || to.z >= ceiling ? 0.3 : plan.reach(one, to);
       if (part < 1) {
         const near = Math.max(0, part - 0.3);
         one.x += (to.x - one.x) * near;

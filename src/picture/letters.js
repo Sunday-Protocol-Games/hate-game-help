@@ -56,3 +56,8 @@ export function wrap(text, most) {
     return lines;
   });
 }
+
+/** What's written for the log, as it looks on the glass, where there are only capitals. */
+export function onGlass(text) {
+  return text?.toUpperCase().replaceAll('’', "'").replaceAll(/[“”]/g, '"');
+}

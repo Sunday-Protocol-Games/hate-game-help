@@ -7,6 +7,7 @@
 export const STEP = 0.55; // as high as anybody can step up
 export const HEADROOM = 1.8;
 const CLOSE = 1e-6;
+const FEET = 0.15; // as much room as anybody needs on a stair, however wide he is above it
 
 const key = ([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`;
 const same = (a, b) => key(a) === key(b);
@@ -27,6 +28,7 @@ const edgesOf = (corners) =>
 export class Plan {
   constructor(level) {
     this.level = level;
+    this.gravity = level.gravity ?? 1;
     this.lines = [];
     this.rooms = level.rooms.map((room, index) => ({
       light: 1,
@@ -123,7 +125,9 @@ export class Plan {
   /** The opening that a line leaves: the higher of its two floors, and the lower of its ceilings. */
   opening({ rooms: [a, b] }, doorsOpen = false) {
     const top = (room) =>
-      doorsOpen && (room.kind === 'door' || room.kind === 'gate') ? room.opensTo : room.ceiling;
+      doorsOpen && !room.isShut && (room.kind === 'door' || room.kind === 'gate')
+        ? room.opensTo
+        : room.ceiling;
     return { floor: Math.max(a.floor, b.floor), ceiling: Math.min(top(a), top(b)) };
   }
 
@@ -132,6 +136,18 @@ export class Plan {
     if (line.wall) return true;
     const { floor, ceiling } = this.opening(line, doorsOpen);
     return floor - z > STEP || ceiling - Math.max(z, floor) < HEADROOM;
+  }
+
+  /**
+   * Whether a line is only the stair after the next one. Somebody wide, on the first stair, would
+   * otherwise be stopped by the second, and stand there for the rest of the day.
+   */
+  #isNextStair(line, z) {
+    if (line.wall) return false;
+    const { floor, ceiling } = this.opening(line);
+    const lower = Math.min(...line.rooms.map((room) => room.floor));
+    const isBeyondOne = lower > z + CLOSE && lower - z <= STEP && floor - lower <= STEP;
+    return isBeyondOne && ceiling - floor >= HEADROOM;
   }
 
   /** Moves somebody, who is as wide as twice `radius`, and slides along whatever is in the way. */
@@ -146,9 +162,10 @@ export class Plan {
         const at = Math.max(0, Math.min(1, along));
         const [offX, offY] = [body.x - ax - at * (bx - ax), body.y - ay - at * (by - ay)];
         const far = Math.hypot(offX, offY);
-        if (far >= body.radius || far < CLOSE || !this.stops(line, body.z)) continue;
-        body.x += (offX / far) * (body.radius - far);
-        body.y += (offY / far) * (body.radius - far);
+        const radius = this.#isNextStair(line, body.z) ? FEET : body.radius;
+        if (far >= radius || far < CLOSE || !this.stops(line, body.z)) continue;
+        body.x += (offX / far) * (radius - far);
+        body.y += (offY / far) * (radius - far);
         touched = true;
       }
       if (!touched) break;

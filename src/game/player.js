@@ -5,6 +5,8 @@ import { GUARD, PLAYER, SUPPLIES, TOOLS, TOOL_NAMES } from './rules.js';
 
 const QUICK_TURN = 9; // radians a second, when somebody asks to be faced
 const FALLING = 14;
+const TILTS = 1.1; // a second, with a key held
+const MOST_TILT = 0.55; // about 29 degrees, up or down
 const HEAD = 1.7;
 const RIDES = 2.1; // times as fast, on the floor buffer
 
@@ -15,6 +17,7 @@ export class Player {
   supplies = Object.fromEntries(Object.keys(SUPPLIES).map((name) => [name, 0]));
   tools = new Set(['clipboard', 'bell', 'mop']);
   tool = 'clipboard';
+  tilt = 0; // how far up he's looking: meters, for each meter ahead
   waits = 0; // until the tool can be used again
   bellWaits = 0;
   used = 9; // seconds since a tool was
@@ -24,6 +27,7 @@ export class Player {
   speedZ = 0;
   hasHardcover = false; // it stops one thing, whatever it is
   hasCrackedTheDesk = false;
+  forms = 0; // blank ones
   isRiding = 0; // seconds more
   guardedFor = 0; // seconds that the clipboard has been held up, or 0
 
@@ -62,6 +66,7 @@ export class Player {
       this.patience = patience; // from upstairs
       this.tool = tool;
     } else this.patience = Math.max(this.patience, patience);
+    this.forms = Math.max(this.forms, more.forms ?? 0);
     Object.assign(this, {
       hasHardcover: this.hasHardcover || Boolean(more.hasHardcover),
       hasCrackedTheDesk: this.hasCrackedTheDesk || Boolean(more.hasCrackedTheDesk),
@@ -113,7 +118,7 @@ export class Player {
       return;
     }
     if (this.z === floor && this.speedZ <= 0) return;
-    this.speedZ -= FALLING * dt;
+    this.speedZ -= FALLING * this.plan.gravity * dt;
     this.z = Math.min(this.z + this.speedZ * dt, Math.max(floor, ceiling - HEAD));
     if (this.z > floor || this.speedZ > 0) return;
     this.z = floor;
@@ -122,7 +127,10 @@ export class Player {
 
   #turn(keys, dt, faced) {
     this.angle += (keys.turn ?? 0) * PLAYER.turn * dt + (keys.look ?? 0);
+    const tilt = this.tilt + (keys.tilt ?? 0) + (keys.up ?? 0) * TILTS * dt;
+    this.tilt = Math.max(-MOST_TILT, Math.min(MOST_TILT, tilt));
     if (faced === null) return;
+    this.tilt -= Math.sign(this.tilt) * Math.min(Math.abs(this.tilt), TILTS * 2 * dt);
     const off = angleBetween(this.angle, faced);
     this.angle += Math.sign(off) * Math.min(Math.abs(off), QUICK_TURN * dt);
   }
@@ -153,13 +161,13 @@ export class Player {
 }
 
 /** Feet go up a step smoothly, and down one at the speed of falling. */
-export function settle(body, dt) {
+export function settle(body, dt, gravity = 1) {
   const { floor } = body.room;
   if (body.z <= floor) {
     body.z = Math.min(floor, body.z + 4 * dt);
     body.fall = 0;
   } else {
-    body.fall += FALLING * dt;
+    body.fall += FALLING * gravity * dt;
     body.z = Math.max(floor, body.z - body.fall * dt);
   }
 }

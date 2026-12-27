@@ -11,14 +11,20 @@ export const notices = {
   lights: "DALE: WHILE I'M IN HERE... WHO DID THESE LIGHTS?",
   wall: "DALE: WHILE I'M IN HERE... THIS WALL'S GOT TO GO.",
   daleDone: "DALE IS DOWN, AND THIS TIME HE ISN'T GETTING UP.",
+  ours: 'DALE: HEY. I AM WITH YOU. IT IS ON THE WORK ORDER.',
   atLunch: 'HE IS AT LUNCH. NOTHING CAN BE DONE TO HIM NOW. GO THROUGH THE CLOSET.',
   lunch: "DALE: WHILE I'M IN HERE... THAT'S MY LUNCH.",
   after: 'THE REST OF HIS CREW ARE BEHIND THE CLOSET. SO IS THE ELEVATOR.',
   elevator: 'GOING DOWN.',
-  arrived: 'THE WAITING ROOMS. CALL ALL FOUR NUMBERS, AND THE BRIDGE COMES UP.',
-  called: 'NOW SERVING. A PIECE OF THE BRIDGE COMES UP, AND SOMEBODY HEARD.',
-  allCalled: 'THE BRIDGE IS UP. SO IS EVERYBODY ELSE.',
   stopped: 'THE HARDCOVER STOPPED IT.',
+  unlocked: 'SOMETHING OPENS.',
+  sheetBroken: 'THAT WAS LOAD-BEARING.',
+  noted: 'HE HAS MADE A NOTE OF IT.',
+  blankForm: 'HE STOPS TO SEE WHETHER IT IS FILLED IN. IT IS NOT.',
+  'got form': 'A BLANK FORM. IT IS NOT FOR ANYTHING. YOU KEEP IT.',
+  'got cake': 'CAKE. IT SAYS "EXTENSION". EVERYTHING IS FINE.',
+  map: 'EVACUATION PLAN. IN CASE OF FIRE: YES.',
+  blueprint: 'THE WHOLE EVACUATION PLAN. NOBODY HAS EVER ASKED FOR IT.',
   skipped: 'THE NEXT FLOOR, WITHOUT WAITING FOR THE ELEVATOR.',
   'got hardcover': 'THE HARDCOVER.',
   'got printer': 'THE BADGE PRINTER. IT HAS NEVER SPELLED ANYTHING RIGHT.',
@@ -84,6 +90,12 @@ export const badges = {
   foreman: ['BOSS?'],
   inspector: ['EYES'],
   welder: ['WELDON', 'MELTIN', 'BURT'],
+  drywaller: ['WALTER', 'WALL', 'DRY'],
+  sword: ['STAB', 'SHARON', 'POINT'],
+  usher: ['USHER?', 'ROW F', 'GOLDIE'],
+  chorister: ['AAAA', 'ALTO', 'LOUD'],
+  quartermaster: ['QUARTER', 'MISTER'],
+  archangel: ['ANGLE', 'MICHAL', 'ARCH'],
 };
 
 export const names = {
@@ -94,6 +106,12 @@ export const names = {
   foreman: 'the foreman',
   inspector: 'an inspector',
   welder: 'a welder',
+  drywaller: 'a drywaller',
+  sword: 'a flying sword',
+  usher: 'an usher',
+  chorister: 'a chorister',
+  quartermaster: 'the quartermaster',
+  archangel: 'the archangel',
 };
 export const tools = {
   clipboard: 'Clipboard',
@@ -119,9 +137,19 @@ export const others = {
   extinguisher: 'Whole tank',
   buffer: 'Ride it',
 };
+/** The map is the one that's on the wall beside the elevator, in every building. */
+export const map = {
+  title: 'EVACUATION PLAN',
+  here: 'YOU ARE HERE',
+};
+
 export const bar = {
   serving: 'NOW SERVING',
   goDown: 'THE BRIDGE IS UP. TAKE THE ELEVATOR',
+  working: 'HOLD STILL',
+  forms: 'BLANK FORMS',
+  hardcover: 'HARDCOVER',
+  bosses: { dale: 'DALE', quartermaster: 'THE QUARTERMASTER', archangel: 'THE ARCHANGEL' },
   beaten: 'DALE IS BEATEN, AND AT LUNCH',
   wayOn: 'THE WAY ON: THROUGH THE CLOSET, IN THE SOUTH WALL',
   patience: 'PATIENCE',
@@ -148,6 +176,7 @@ export const log = {
     'Dale gets up, and does something to the lights. The lobby is darker. More of his crew come in.',
   wall: 'Dale gets up, and knocks a hole in the lobby’s south wall. There is a closet behind it, with coffee. More of his crew come in.',
   lunch: 'Dale is beaten. He sits down where he is, and has his lunch.',
+  ours: 'That was Dale. He is on your side now, and nothing can be done to him.',
   atLunch: 'Dale is at lunch, and nothing can be done to him. The way on is through the closet.',
   'got printer': 'You have the badge printer, and sixty labels.',
   'got labels': 'Labels. Forty more.',
@@ -156,12 +185,15 @@ export const log = {
   after:
     'The rest of Dale’s crew are farther in: through the hole in the lobby’s south wall, and the closet behind it. The elevator is past them.',
   elevator: 'You are in the elevator, and it is going down.',
-  arrived:
-    'The waiting rooms. A round hall goes around a pit of fire, and the elevator is on an island in the middle. There are four rooms. Walk up to the sign at the back of each to call its number, and a piece of the bridge comes up.',
-  called: 'The number changes. A piece of the bridge comes up, and somebody has heard it.',
-  allCalled:
-    'That was the last number. The bridge is up, and so is everybody else. The elevator is in the middle.',
   stopped: 'The hardcover stops it.',
+  unlocked: 'Something opens.',
+  sheet: 'He’s behind a sheet of drywall. It has to break first, or go around him.',
+  sheetBroken: 'The sheet of drywall is broken.',
+  noted: 'Nothing can be done to the archangel. He has made a note of it.',
+  blankForm: 'You hold up a blank form. The archangel stops to read it.',
+  lifted: 'The vent throws you upward.',
+  'got form': 'You have a blank form.',
+  'got cake': 'Cake. You feel entirely patient.',
   skipped: 'The next floor.',
   'got hardcover': 'You have the hardcover. It stops one thing, whatever it is.',
   'got shredder': 'You have the shredder. It’s for whoever is close.',
@@ -184,6 +216,17 @@ export const log = {
   code: 'You have sent for the whole of the Tax Code. It is very quiet.',
   index: 'The index lands. Nobody else on this floor is standing.',
   supplies: 'You have everything in the supply closet.',
+  map: 'The map is up. It’s a picture. Press L for what is around you in words, and G to turn to the way on.',
   bell: 'Ding. Everybody looks at the desk.',
   break: 'Your patience is gone. The sign is up: back in five minutes.',
 };
+
+/** What it says on the shredder that goes over the screen between one thing and the next. In capitals. */
+export const shredder = [
+  'KEEP TIES AND TAILS CLEAR',
+  'YOUR RECORDS ARE SAFE WITH US',
+  'THANK YOU FOR YOUR FEEDBACK',
+  'NO STAPLES. NO SOULS.',
+  'PROPERTY OF HUMAN RESOURCES',
+  'THIS NEVER HAPPENED',
+];

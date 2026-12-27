@@ -216,6 +216,193 @@ const triplicateSolo = {
   drums: beats('double', 'double', 'double', 'fill'),
 };
 
+// Mars. There's hardly any air, and nobody has told the band. Low, wide and slow, with a lot of road.
+
+const redRoad = {
+  guitar: bars(
+    'E2! . . E2  . G2! . .  E2 . A2! .  G2! . E2 .',
+    'E2! . . E2  . G2! . .  A#2! . A2! .  G2! . E2 .',
+    'E2! . . E2  . G2! . .  E2 . A2! .  G2! . E2 .',
+    'D3! . . C#3!  . . C3! .  B2! . . A#2!  . . B2! .',
+  ),
+  drums: beats('swagger', 'swagger', 'swagger', 'swaggerFill'),
+};
+
+/** Welcome to Mars. Nobody ever says it. */
+const welcome = {
+  guitar: bars(
+    'C3! . C3 C3  C3 . C3 C3  G2! . G2 G2  G2 . G2 G2',
+    'D3! . D3 D3  D3 . D3 D3  A2! . A2 A2  A2 . A2 A2',
+    'C3! . C3 C3  C3 . C3 C3  G2! . G2 G2  G2 . G2 G2',
+    'B2! . . .  B2! . . .  E2! . . .  - . E2 E2',
+  ),
+  lead: bars(
+    'G4 . . E5  . . . .  D5 . . B4  . . . .',
+    'A4 . . F#5  . . . .  E5 . . C#5  . . . .',
+    'G5 . . E5  . . C5 .  D5 . . B4  . . G4 .',
+    'F#5 . . .  D#5 . . .  E5 . . .  . . . -',
+  ),
+  drums: beats('gallop', 'gallop', 'gallop', 'halfFill'),
+};
+
+const thinAir = {
+  guitar: bars(
+    'E2! . . .  . . . .  - . E2 E2  G2! . F#2! .',
+    'E2! . . .  . . . .  - . E2 E2  A#2! . A2! .',
+    'E2! . . .  . . . .  - . E2 E2  G2! . F#2! .',
+    'F2! . . .  . . . .  F#2! . . .  G2! . G#2! .',
+  ),
+  lead: bars(
+    '- . . .  B4 . . E5  . . . .  . . . -',
+    '- . . .  B4 . . F5  . . . .  . . . -',
+    '- . . .  B4 . . G5  . . F#5 .  E5 . . -',
+    'C5 . . .  E5 . . .  A#5 . . .  B5 . . -',
+  ),
+  drums: beats('half', 'half', 'half', 'halfFill'),
+};
+
+// Under the office. Somebody has been digging there, and has been singing while they did.
+
+const dig = {
+  guitar: bars(
+    'C2 C2 - C2  C2 - C2 C2  D#2! . . D2!  . . C2 C2',
+    'C2 C2 - C2  C2 - C2 C2  F#2! . . F2!  . . D#2! .',
+    'C2 C2 - C2  C2 - C2 C2  D#2! . . D2!  . . C2 C2',
+    'G#2! . . .  G2! . . .  F#2! . F2! .  D#2! . D2! .',
+  ),
+  drums: beats('stomp', 'stomp', 'stomp', 'toms'),
+};
+
+/** It's a hymn. They've had to speed it up. */
+const hymn = {
+  guitar: bars(
+    'G#2! . G#2 G#2  G#2 . G#2 G#2  D#3! . D#3 D#3  D#3 . D#3 D#3',
+    'C3! . C3 C3  C3 . C3 C3  G2! . G2 G2  G2 . G2 G2',
+    'G#2! . G#2 G#2  G#2 . G#2 G#2  A#2! . A#2 A#2  A#2 . A#2 A#2',
+    'C3! . . .  D3! . . .  D#3! . . .  D3! . . .',
+  ),
+  lead: bars(
+    'C5 . . .  D#5 . . .  G5 . . .  A#5 . . .',
+    'G5 . . .  . . F5 .  D#5 . . .  D5 . . .',
+    'C5 . . .  D#5 . . .  F5 . . .  A#5 . . .',
+    'C6 . . .  A#5 . . .  G5 . . .  . . . -',
+  ),
+  drums: beats('double', 'double', 'double', 'fill'),
+};
+
+// The armory. Every one of them in time with every other, and that's the frightening part.
+
+const drill = {
+  guitar: bars(
+    'E2 - E2 E2  - E2 E2 -  F2 - F2 F2  - E2 E2 -',
+    'E2 - E2 E2  - E2 E2 -  G2 - G2 G2  - F2 F2 -',
+    'E2 - E2 E2  - E2 E2 -  F2 - F2 F2  - E2 E2 -',
+    'A#2! . A2! .  G#2! . G2! .  F#2! . F2! .  E2! . D#2! .',
+  ),
+  drums: beats('thrash', 'thrash', 'thrash', 'toms'),
+};
+
+const inventory = {
+  guitar: bars(
+    'E2 E2 E2 E2  E2 E2 E2 E2  F2 F2 F2 F2  F2 F2 F2 F2',
+    'G2 G2 G2 G2  G2 G2 G2 G2  F2 F2 F2 F2  F2 F2 F2 F2',
+    'E2 E2 E2 E2  E2 E2 E2 E2  A#2 A#2 A#2 A#2  A#2 A#2 A#2 A#2',
+    'A2! . . .  G2! . . .  F2! . . .  D#2! . . .',
+  ),
+  lead: bars(
+    'E5 F5 E5 D5  E5 F5 G5 F5  A5 G5 F5 E5  F5 G5 F5 E5',
+    'G5 A5 G5 F5  G5 A5 B5 A5  C6 B5 A5 G5  A5 G5 F5 D#5',
+    'E5 G5 B5 E6  B5 G5 E5 G5  A#5 D6 F6 D6  A#5 F5 D5 F5',
+    'A5 . C6 .  B5 . G5 .  F5 . A5 .  F#5 . D#5 -',
+  ),
+  drums: beats('blast', 'blast', 'double', 'fill'),
+};
+
+// The archives. Very old, and very heavy, and somebody is walking about upstairs.
+
+const stacks = {
+  guitar: bars(
+    'D2! . . .  . . . .  . . D2 .  F2! . E2! .',
+    'D2! . . .  . . . .  . . D2 .  G#2! . G2! .',
+    'D2! . . .  . . . .  . . D2 .  F2! . E2! .',
+    'A#2! . . .  A2! . . .  G#2! . . .  C#3! . . .',
+  ),
+  drums: beats('half', 'half', 'half', 'halfFill'),
+};
+
+const lostAndFound = {
+  guitar: bars(
+    'D2 . D2 D2  F2! . D2 D2  . D2 G2! .  F2! . D2 .',
+    'D2 . D2 D2  F2! . D2 D2  . D2 G#2! .  G2! . F2! .',
+    'D2 . D2 D2  F2! . D2 D2  . D2 G2! .  F2! . D2 .',
+    'A#2! . . A2!  . . C3! .  . A#2! . .  A2! . . .',
+  ),
+  lead: bars(
+    'D5 . . .  F5 . . .  A5 . G5 .  F5 . E5 .',
+    'D5 . . .  F5 . . .  G#5 . . .  G5 . F5 .',
+    'A5 . . .  D6 . . .  C6 . A5 .  G5 . F5 .',
+    'A#5 . . .  A5 . . .  C#6 . . .  . . . -',
+  ),
+  drums: beats('swagger', 'gallop', 'gallop', 'swaggerFill'),
+};
+
+// The lobby again, going the other way. It's the first song, and it has had enough.
+
+const workHarder = {
+  guitar: work.guitar,
+  lead: bars(
+    'E5 . . .  . . D5 E5  G5 . . F#5  . . E5 D5',
+    'E5 . . .  . . D5 E5  A5 . . A#5  . . A5 G5',
+    'B5 . . .  . . A5 B5  D6 . . C#6  . . B5 A5',
+    'B5 G5 E5 G5  B5 G5 E5 G5  F#5 A5 B5 D6  E6 . . -',
+  ),
+  drums: beats('double', 'double', 'double', 'gallop'),
+};
+
+/** The step. All of them are here, and so are you. The tune is the lobby's, and this time they mean it. */
+const holdTheDoor = {
+  guitar: bars(
+    'E2! . . .  E2 E2 E2 E2  C3! . . .  C3 C3 C3 C3',
+    'G2! . . .  G2 G2 G2 G2  D3! . . .  D3 D3 D3 D3',
+    'E2! . . .  E2 E2 E2 E2  C3! . . .  C3 C3 C3 C3',
+    'A2! . . .  A2 A2 A2 A2  B2! . . .  B2 B2 B2 B2',
+  ),
+  lead: bars(
+    'B5 . . .  . . G5 .  E5 . . .  G5 . . .',
+    'D6 . . .  . . B5 .  A5 . . .  F#5 . . .',
+    'E6 . . .  . . D6 .  C6 . . .  B5 . . .',
+    'C6 . B5 .  A5 . G5 .  F#5 . . .  D#5 . . -',
+  ),
+  drums: beats('double', 'double', 'double', 'fill'),
+};
+
+const observed = {
+  guitar: bars(
+    'E2 E2 F2! .  E2 E2 G2! .  E2 E2 F2! .  E2 E2 A#2! .',
+    'E2 E2 F2! .  E2 E2 G2! .  E2 E2 A#2! .  A2! . G2! .',
+    'E2 E2 F2! .  E2 E2 G2! .  E2 E2 F2! .  E2 E2 A#2! .',
+    'C3! . . B2!  . . A#2! .  A2! . . G2!  . . F#2! .',
+  ),
+  drums: beats('stomp', 'stomp', 'stomp', 'toms'),
+};
+
+/** For a party. Nobody is playing it very hard, because there's cake. */
+const extension = {
+  guitar: bars(
+    'G2! . . G2  . . D3! .  . . D3 .  B2! . . .',
+    'C3! . . C3  . . G2! .  . . G2 .  D3! . . .',
+    'G2! . . G2  . . D3! .  . . D3 .  E3! . . .',
+    'C3! . . .  D3! . . .  G2! . . .  - . . .',
+  ),
+  lead: bars(
+    'D5 . G5 .  B5 . G5 .  A5 . F#5 .  D5 . . .',
+    'E5 . G5 .  C6 . G5 .  B5 . . .  A5 . . .',
+    'D5 . G5 .  B5 . D6 .  C#6 . A5 .  B5 . . .',
+    'C6 . B5 .  A5 . F#5 .  G5 . . .  . . . -',
+  ),
+  drums: beats('swagger', 'swagger', 'swagger', 'swaggerFill'),
+};
+
 const fill = { guitar: bars('- . . .  . . . .  . . . .  . . E2 E2'), drums: beats('fill') };
 
 /**
@@ -242,5 +429,36 @@ export default {
     step: 60 / 176 / 4,
     loops: 2,
     parts: [fill, weight, weight, breakage, chorus, solo, soloAgain, chorus, work],
+  },
+  feast: { step: 60 / 132 / 4, loops: 0, parts: [extension, extension, chorus, extension] },
+  mars: {
+    step: 60 / 116 / 4,
+    loops: 1,
+    parts: [fill, redRoad, redRoad, welcome, thinAir, redRoad, welcome, thinAir],
+  },
+  sublet: {
+    step: 60 / 152 / 4,
+    loops: 1,
+    parts: [fill, dig, dig, hymn, dig, thinAir, hymn],
+  },
+  armory: {
+    step: 60 / 184 / 4,
+    loops: 1,
+    parts: [fill, drill, drill, inventory, breakage, drill, inventory, hymn],
+  },
+  archives: {
+    step: 60 / 112 / 4,
+    loops: 1,
+    parts: [fill, stacks, stacks, lostAndFound, stacks, lostAndFound, number, lostAndFound],
+  },
+  again: {
+    step: 60 / 178 / 4,
+    loops: 1,
+    parts: [fill, workHarder, work, chorus, workHarder, breakage, chorus, solo],
+  },
+  step: {
+    step: 60 / 188 / 4,
+    loops: 1,
+    parts: [fill, observed, observed, holdTheDoor, drill, holdTheDoor, soloAgain, chorus],
   },
 };

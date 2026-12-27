@@ -4,32 +4,88 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import levels from '../content/levels/index.js';
 import level from '../content/levels/lobby.js';
 import { endings, how, pages, refusals, startOver, sticker } from '../content/menu.js';
 import songs from '../content/songs.js';
 import * as words from '../content/words.js';
 import { Game } from '../src/game/game.js';
-import { hasLetter } from '../src/picture/letters.js';
+import { hasLetter, onGlass } from '../src/picture/letters.js';
 import { placeOf } from '../src/sound/band.js';
 import { frequencyOf } from '../src/sound/chip.js';
 import { Plan } from '../src/world/plan.js';
 import { Ways } from '../src/world/ways.js';
 import { sighted } from './bots.js';
 
-test('no wall has more than two sides, and no two rooms overlap', () => {
-  const { lines, rooms } = new Plan(level);
-  for (const line of lines) assert.ok(line.rooms.length <= 2, JSON.stringify([line.ax, line.ay]));
-  for (let x = -7.93; x < 31; x += 0.5) {
-    for (let y = -11.93; y < 28; y += 0.5) {
-      const here = rooms.filter((room) => {
-        let odd = false;
-        for (const { ax, ay, bx, by } of room.lines)
-          if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
-        return odd;
-      });
-      assert.ok(here.length <= 1, `${x},${y} is in ${here.map(({ name }) => name).join(' and ')}`);
+for (const floor of levels) {
+  test(`${floor.id}: no wall has more than two sides, and no two rooms overlap`, () => {
+    const { lines, rooms, extent } = new Plan(floor);
+    for (const line of lines) assert.ok(line.rooms.length <= 2, JSON.stringify([line.ax, line.ay]));
+    const { left, top, wide, tall } = extent;
+    for (let x = left + 0.07; x < left + wide; x += 0.5) {
+      for (let y = top + 0.07; y < top + tall; y += 0.5) {
+        const here = rooms.filter((room) => {
+          let odd = false;
+          for (const { ax, ay, bx, by } of room.lines)
+            if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
+          return odd;
+        });
+        assert.ok(
+          here.length <= 1,
+          `${x},${y} is in ${here.map(({ name }) => name).join(' and ')}`,
+        );
+      }
     }
+  });
+
+  test(`${floor.id}: everything in it can be got to, and every sign hangs on a wall`, () => {
+    const { plan, ways } = new Game(floor);
+    // As it is when everything has been done: every door unlocked, every wall down, every bridge up.
+    for (const room of plan.rooms) {
+      room.isShut = false;
+      if (room.kind === 'patch') room.ceiling = room.opensTo;
+      if (room.kind === 'plate') Object.assign(room, { isUp: true, floor: room.risesTo });
+    }
+    ways.survey();
+    const steps = ways.flood(floor.start);
+    const { things, seats, callers = [], later = [], lastCall = [], boss, exits } = floor;
+    const called = callers.flatMap(({ brings = [] }) => brings);
+    const fixed = boss ? [boss, ...boss.fixes.flatMap(({ brings = [] }) => brings)] : [];
+    for (const one of [...things, ...seats, ...callers, ...later, ...lastCall, ...called, ...fixed])
+      assert.equal(steps[ways.cellAt(one.x, one.y)] >= 0, !one.needsRope, JSON.stringify(one));
+    if (exits?.length !== 0) assert.ok(steps[ways.cellAt(floor.elevator.x, floor.elevator.y)] >= 0);
+    for (const { room, to } of exits ?? []) {
+      assert.ok(plan.room(room), room);
+      if (to) assert.ok(levels.some(({ id }) => id === to));
+    }
+    for (const name of Object.keys(floor.says?.rooms ?? {})) assert.ok(plan.room(name), name);
+    for (const one of [...later, ...callers])
+      if (one.wakes) assert.ok(plan.room(one.wakes), one.wakes);
+    for (const sign of floor.signs)
+      assert.ok(
+        plan.lines.some((line) => line.sign === sign),
+        sign.lines[0],
+      );
+  });
+}
+
+test('the story goes from the first floor to the last, and every floor has an ending', () => {
+  const went = [];
+  for (let id = levels[0].id; id; id = levels.find((one) => one.id === id).next) {
+    assert.ok(!went.includes(id), id);
+    went.push(id);
   }
+  // All of them but the secret one.
+  assert.equal(went.length, levels.length - 1);
+  for (const { id, next } of levels) {
+    assert.ok(endings[id], id);
+    assert.equal(
+      endings[id][2].some(([does]) => does === 'next'),
+      Boolean(next),
+      id,
+    );
+  }
+  for (const [id] of pages.episodes.items) assert.ok(went.includes(id), id);
 });
 
 test('everything can be walked to, once the closet is open', () => {
@@ -58,7 +114,19 @@ test('the window is only for looking', () => {
 
 test('every letter on the glass is one that we can draw', () => {
   const { notices, appalled, bloodied, served, bar } = words;
-  const signs = level.signs.flatMap(({ lines }) => lines);
+  const signs = levels.flatMap(({ signs, name }) => [
+    name,
+    ...signs.flatMap(({ lines, then }) => [...lines, ...(then?.lines ?? [])]),
+  ]);
+  const spoken = levels.flatMap(
+    ({ says = {}, bar: own = {}, callers = [], boss, exits, rooms }) => [
+      ...Object.values(says).flatMap((one) => (typeof one === 'string' ? one : Object.values(one))),
+      ...[own.goDown ?? '', own.working ?? '', ...(own.counts ?? []).map(({ label }) => label)],
+      ...[...callers, ...(boss?.fixes ?? []), ...(exits ?? []), ...rooms].map(
+        (one) => one.says ?? '',
+      ),
+    ],
+  );
   const menu = [
     ...Object.values(pages).flatMap(({ title = '', items = [] }) => [
       title,
@@ -71,7 +139,8 @@ test('every letter on the glass is one that we can draw', () => {
     ...appalled,
     ...bloodied,
     ...served,
-    ...Object.values(bar),
+    ...Object.values(bar).flatMap((one) => (typeof one === 'string' ? one : Object.values(one))),
+    ...spoken.map(onGlass),
     ...menu,
     ...signs,
   ])
@@ -106,7 +175,8 @@ test('no lamp goes from light to dark and back more than three times a second', 
 });
 
 test('a floor asks for songs that exist', () => {
-  for (const name of Object.values(level.music)) assert.ok(songs[name], name);
+  for (const { music } of levels)
+    for (const name of Object.values(music)) assert.ok(songs[name], name);
 });
 
 test('every bar of every song has sixteen steps, and notes that exist', () => {

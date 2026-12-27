@@ -166,8 +166,39 @@ test('there is always a way on, even if the Tax Code lands on Dale at once', () 
 
 test('a tool used on Dale at lunch says why nothing happens', () => {
   const game = room('clipboard', ['dale', 3]);
-  [game.dale] = game.workers;
+  [game.boss] = game.workers;
   game.dale.mood = 'seated';
   game.step({ fire: true });
   assert.ok(game.takeEvents().some(({ name }) => name === 'atLunch'));
+});
+
+test('he can look up and down, but not over backward, and turning to somebody levels his head', () => {
+  const game = new Game(level);
+  for (let tick = 0; tick < 120; tick++) game.step({ up: 1 });
+  assert.ok(game.player.tilt > 0.4 && game.player.tilt < 0.7);
+  for (let tick = 0; tick < 240; tick++) game.step({ up: -1 });
+  assert.ok(game.player.tilt < -0.4 && game.player.tilt > -0.7);
+  for (let tick = 0; tick < 60; tick++) game.step({ way: true });
+  assert.equal(game.player.tilt, 0);
+});
+
+test('a canister goes where he looks: into the floor, or up to the ceiling', () => {
+  for (const [tilt, isLower] of [
+    [-0.5, true],
+    [0.5, false],
+  ]) {
+    const game = new Game(level);
+    game.player.take('tube');
+    game.player.tilt = tilt;
+    const from = game.tools.hand.z;
+    game.step({ fire: true });
+    const [canister] = game.tools.canisters;
+    let last = canister.z;
+    for (let tick = 0; tick < 240 && game.tools.canisters.length; tick++) {
+      last = canister.z;
+      game.step({});
+    }
+    assert.equal(game.tools.canisters.length, 0, 'it has gone off');
+    assert.equal(last < from, isLower);
+  }
 });

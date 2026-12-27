@@ -43,6 +43,7 @@ export class Sound {
   start() {
     if (!this.#makeChip()) return;
     void this.#chip.audio.resume();
+    this.#band.silence(false);
     this.#playing = true;
     this.#nextStepAt = this.#chip.now + SOON;
     clearInterval(this.#timer);
@@ -59,9 +60,18 @@ export class Sound {
     return this.#chip;
   }
 
+  /**
+   * To suspend the sound card isn't enough: the menu wakes it for its own small noises, and whatever was in
+   * the middle of playing would go on under them.
+   */
   stop() {
     this.#playing = false;
     clearInterval(this.#timer);
+    if (this.#chip) {
+      this.#band.hush(this.#chip.now);
+      this.#band.silence(true);
+      this.#chip.shut();
+    }
     this.pause();
   }
 

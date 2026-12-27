@@ -33,8 +33,8 @@ export class VisitorLog {
 
   hear(events, game) {
     const { player, time } = game;
-    for (const { name, about } of events) {
-      if (words[name]) this.#writeNow(words[name], time);
+    for (const { name, about, says } of events) {
+      if (says ?? words[name]) this.#writeNow(says ?? words[name], time);
       if (name === 'windup')
         this.#writeNow(
           `${capital(names[about.kind])} is about to do something, ${whereIs(about, player)}.`,
@@ -49,10 +49,8 @@ export class VisitorLog {
         this.#writeNow(`${capital(names[about.kind])} can’t see for badges.`, time);
       if (name === 'served')
         this.#writeNow(
-          about.isDale
-            ? about.timesDown < 3
-              ? 'Dale is down. He’s getting up.'
-              : 'Dale is down.'
+          about.isBoss
+            ? `${capital(names[about.kind])} is down.${about.timesDown < game.bossTimes ? ' And is getting up.' : ''}`
             : `${capital(names[about.kind])} is dead, and has appeared in the waiting area to fill in a form about it.`,
           time,
         );
@@ -82,11 +80,16 @@ export class VisitorLog {
   /** Who is here, where, and what there is to do next. */
   describe(game) {
     const { player, workers } = game;
+    const { says = {} } = game.level;
     const here = workers.filter((worker) => {
       const eye = { x: player.x, y: player.y, z: player.eye };
       return worker.isBusy && game.plan.sees(eye, worker.chest);
     });
-    const said = [`You are in ${player.room.name}.`];
+    const said = [`You are ${player.room.isOutside ? 'on' : 'in'} ${player.room.name}.`];
+    if (game.working)
+      said.push(
+        `You can do it from here. Stay: it’s ${Math.floor((game.working.part ?? 0) * 100)} percent done.`,
+      );
     for (const worker of here.sort((a, b) => stepsTo(a, player) - stepsTo(b, player)))
       said.push(`${capital(names[worker.kind])}, ${whereIs(worker, player)}.`);
     if (!here.length) said.push('Nobody you can see needs help.');
@@ -98,7 +101,10 @@ export class VisitorLog {
           labels: 'The nearest labels are',
           paper: 'The nearest paper is',
           person: 'The next visitor is',
-          number: 'The nearest number to call is',
+          terms: 'The Terms and Conditions are',
+          number: `The nearest ${says.goal ?? 'number to call'} is`,
+          form: 'The archangel is waiting for his form. Walk up to him. He is',
+          elevator: `The ${says.wayOut ?? 'elevator'} is`,
         }[errand.what] ?? `The ${(tools[errand.what] ?? errand.what).toLowerCase()} is`;
       const way = game.wayOn();
       said.push(
@@ -107,7 +113,8 @@ export class VisitorLog {
     }
     const seated = workers.filter(({ mood }) => mood === 'seated').length;
     if (seated) said.push(`${seated} in the waiting area.`);
-    if (game.callers.length) said.push(`Numbers called, ${game.called} of ${game.callers.length}.`);
+    if (game.callers.length) said.push(`Done here, ${game.called} of ${game.callers.length}.`);
+    if (player.forms) said.push(`Blank forms, ${player.forms}.`);
     const { paper } = player.supplies;
     said.push(
       `Patience, ${Math.ceil(player.patience)}. Labels, ${player.labels}.${paper ? ` Paper, ${paper}.` : ''}`,

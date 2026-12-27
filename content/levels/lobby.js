@@ -26,6 +26,8 @@ const box = (west, north, east, south) => [
 ];
 
 export default {
+  id: 'lobby',
+  next: 'waiting',
   name: 'THE LOBBY',
   wayOn: 'the records hall', // until you've been here, the game says how to get to it
   music: { crew: 'work', dale: 'dale' },
@@ -510,6 +512,7 @@ export default {
       { kind: 'coffee', x: 15.4, y: 53 },
     ].map((thing) => ({ ...thing, isPastTheCloset: true })),
     { kind: 'labels', x: 17.8, y: 1.6 },
+    { kind: 'form', x: 28.8, y: 20.2 },
   ],
   furniture: [
     { kind: 'brazier', x: 1.3, y: 1.9, lamp: 'lobby' },

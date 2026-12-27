@@ -88,6 +88,16 @@ header button {
   touch-action: manipulation;
 }
 
+header button[aria-pressed='true'] {
+  background: #a87632;
+  color: #0a0610;
+}
+
+header button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 header :focus-visible {
   outline-color: #fff3d8;
 }
@@ -108,6 +118,15 @@ header :focus-visible {
   aspect-ratio: 16 / 9;
   image-rendering: pixelated;
   touch-action: none;
+}
+
+/* What was on the screen a moment ago: see src/shred/. */
+
+#shred {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 /* The controls. Their sizes are set by a thumb. */
@@ -513,6 +532,15 @@ header :focus-visible {
 #menu .item:focus .name,
 #menu .item:focus .value {
   filter: brightness(1.3);
+}
+
+/* Nine switches, and the way back: closer together, and still big enough for a thumb. */
+#menu ul:has(> :nth-child(9)) {
+  margin-top: calc(var(--unit) * 0.3);
+}
+
+#menu ul:has(> :nth-child(9)) .item {
+  min-height: max(1.55rem, var(--unit) * 2.65);
 }
 
 /* The hand is what shows where you are. Where colors are taken away, so is it, and a line is drawn. */

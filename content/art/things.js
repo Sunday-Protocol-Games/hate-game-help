@@ -209,6 +209,100 @@ export const things = {
     art.words('NO', 32, 16, '#ffffff', 1.1);
     art.path('M20 32L44 50M44 32L20 50', null, '#c8202c', 5);
   },
+  /** It's blank. Nobody has ever needed it. */
+  form(art) {
+    for (const [x, y] of [
+      [8, 22],
+      [56, 22],
+      [32, 8],
+    ])
+      art.line(`M${x} ${y}L${x + (32 - x) * 0.18} ${y + 4}`, '#ffe07a', 2.4);
+    art.within({ x: 32, y: 40, turn: 0.08 }, () => {
+      art.path('M-15 -23H15V23H-15Z', '#fffdf2', LINE, 1.6);
+      art.box(-15, -23, 30, 7, '#8a1c22');
+      art.words('FORM', 0, -21.6, '#fffdf2', 0.8);
+      for (const y of [-10, -3, 4, 11]) {
+        art.path(`M-11 ${y}h4v4h-4Z`, null, LINE, 1);
+        art.line(`M-4 ${y + 2}H11`, '#c8c0b0', 1.2);
+      }
+    });
+  },
+  cake(art) {
+    art.path('M8 50H56V62H8Z', '#8e96a3', LINE, 1.4);
+    art.path('M12 32H52V52H12Z', '#f6e8dc', LINE, 1.6);
+    art.box(12, 40, 40, 4, '#c8202c');
+    art.path('M12 32Q15 40 18 33Q22 41 26 33Q30 41 34 33Q38 41 42 33Q46 41 52 32Z', '#ff9ab0');
+    for (const x of [20, 32, 44]) {
+      art.box(x - 1, 22, 2.4, 10, '#fffdf2');
+      art.path(`M${x - 2} 22Q${x} 12 ${x + 2} 22Z`, '#ffb03b');
+    }
+    art.words('EXT', 32, 45, '#8a1c22', 0.7);
+  },
+  /** Something with horns, who's at lunch, and will be until it's over. */
+  diner(art) {
+    art.path('M17 24H47V56H17Z', '#6b1a24', LINE, 1.2);
+    art.path('M20 42Q20 30 32 30T44 42V58H20Z', '#4a6a8a', LINE, 1.4);
+    art.path('M25 18Q22 8 26 5Q28 11 30 13M39 18Q42 8 38 5Q36 11 34 13', '#f0dcb0', LINE, 1.4);
+    art.oval(32, 21, 9, 9, '#c8323a', LINE, 1.5);
+    art.path('M24 14L31 0L39 13Q32 10 24 14Z', '#e8c35a', LINE, 1.2);
+    for (const x of [28.6, 35.4]) art.oval(x, 20, 1.8, 2, '#fffbe0', LINE, 0.8);
+    art.path('M27 25Q32 30 37 25Z', '#fffdf2', LINE, 0.9);
+    art.path('M6 48H58V54H6ZM10 54H14V63H10ZM50 54H54V63H50Z', '#fffdf2', LINE, 1.2);
+    art.oval(24, 47, 6, 2.4, '#d5dae1', LINE, 0.8);
+    art.path('M20 46Q24 40 28 46Z', '#c98a4a', LINE, 0.8);
+    art.path('M42 48V41H47V48Z', '#ffcf5a', LINE, 0.9);
+  },
+  /** JUDGMENT is on the side of it, and DAY, and there's a gap. */
+  truck(art) {
+    art.path('M4 14H42V52H4Z', '#fffdf2', LINE, 1.6);
+    art.path('M42 26H54L61 38V52H42Z', '#6a9c48', LINE, 1.6);
+    art.path('M46 29H53L58 38H46Z', '#bfe6ff', LINE, 1.1);
+    art.words('DALE', 23, 20, '#8a1c22', 1.1);
+    art.words('AND CREW', 23, 31, '#2a2430', 0.62);
+    art.words('EST. 9 AM', 23, 38, '#2a2430', 0.56);
+    art.box(4, 44, 38, 3, '#e2b23c');
+    for (const x of [14, 34, 51]) {
+      art.oval(x, 54, 7, 7, '#2a2430', LINE, 1.2);
+      art.oval(x, 54, 3, 3, '#aeb6c2');
+    }
+    art.line('M6 10H46M6 13H46', '#c79b62', 2);
+  },
+  /** The word itself, folded over the back of a chair, with the brackets. */
+  word(art) {
+    for (const [x, y] of [
+      [4, 16],
+      [60, 16],
+      [32, 4],
+    ])
+      art.line(`M${x} ${y}L${x + (32 - x) * 0.2} ${y + 5}`, '#ffe07a', 2.4);
+    art.path('M2 26Q17 22 32 26T62 26V46Q47 42 32 46T2 46Z', '#8a1c22', LINE, 1.6);
+    art.path('M4 28.6Q17 25 32 28.6T60 28.6', null, '#e8c35a', 1.2);
+    art.words('(OBSERVED)', 32, 32, '#ffe9b0', 0.92);
+    for (const x of [6, 58]) art.line(`M${x} 46V58`, '#e8c35a', 1.8);
+  },
+  note(art) {
+    art.oval(20, 48, 11, 8.6, '#fff0b0', '#8a5a18', 2.4);
+    art.path('M27 47V12H31V47Z', '#fff0b0', '#8a5a18', 1.6);
+    art.path('M29 12Q46 14 50 32Q42 22 30 24Z', '#fff0b0', '#8a5a18', 1.8);
+  },
+  blade(art) {
+    art.within({ x: 32, y: 32, turn: 1.2 }, () => {
+      art.path('M-5 14L-4 -22L0 -30L4 -22L5 14Z', '#dfe8f4', LINE, 2);
+      art.line('M-1 12V-22', '#ffffff', 2);
+      art.path('M-13 14H13V19H-13Z', '#e8b83a', LINE, 1.6);
+      art.path('M-3 19H3V29H-3Z', '#7a1c2a', LINE, 1.4);
+    });
+  },
+  /** In case of doubt, he brackets it. */
+  bracket(art) {
+    art.words('(', 20, 14, '#8a5a18', 6);
+    art.words(')', 44, 14, '#8a5a18', 6);
+    art.words('(', 20, 13, '#fff0b0', 5.4);
+    art.words(')', 44, 13, '#fff0b0', 5.4);
+  },
+  sheet(art) {
+    art.path('M6 10L50 6L58 54L12 60Z', '#d8d2c4', LINE, 2);
+  },
   /** The only way down. The sign has always been lit. */
   lift(art) {
     art.path('M10 14H54V63H10Z', '#3a3440', LINE, 1.6);
@@ -276,6 +370,114 @@ export function caller(art, number) {
   art.words(number ? String(number) : '--', 32, 17, number ? '#7dff8a' : '#ff5a3a', 2);
   art.path('M24 40H40V48H24Z', '#d8322b', LINE, 1.2);
   art.words('TAKE', 32, 42, '#fff3d8', 0.6);
+}
+
+/**
+ * What else there is to walk up to. Each is drawn before and after, and says which it is without
+ * anybody having to tell its colors apart.
+ */
+const goals = {
+  lever(art, isDone) {
+    art.path('M14 40H50V63H14Z', '#5d6470', LINE, 1.6);
+    art.path('M18 46H46V58H18Z', '#fffdf2', LINE, 1);
+    art.words(isDone ? 'OPEN' : 'SHUT', 32, 49, isDone ? '#2f7a3a' : '#a01f2c', 0.9);
+    art.within({ x: 32, y: 41, turn: isDone ? 0.85 : -0.85 }, () => {
+      art.path('M-2.6 0V-28H2.6V0Z', '#aeb6c2', LINE, 1.4);
+      art.oval(0, -30, 6, 6, isDone ? '#6fd84a' : '#d8322b', LINE, 1.5);
+    });
+    art.oval(32, 41, 6, 4, '#2a2430');
+  },
+  book(art, isDone) {
+    art.path('M26 34H38L42 63H22Z', '#6b4a2c', LINE, 1.5);
+    art.path('M6 24L32 30L58 24V36L32 42L6 36Z', '#8a1c22', LINE, 1.6);
+    art.path('M9 20Q22 18 32 26Q42 18 55 20V32Q42 30 32 38Q22 30 9 32Z', '#fffdf2', LINE, 1.3);
+    art.line('M32 26V38', LINE, 1);
+    art.line('M13 24Q21 23 28 28M13 28Q21 27 28 32', '#c8c0b0', 1.2);
+    if (isDone) art.line('M36 31Q39 24 41 28T45 25T49 28T53 24', '#3f4ac4', 1.8);
+    else art.words('X', 38, 26, '#a01f2c', 0.8);
+    art.path('M8 8H56V17H8Z', '#e9dfc6', LINE, 1.1);
+    art.words(isDone ? 'THANK YOU' : 'SIGN HERE', 32, 10, '#8a1018', 0.72);
+  },
+  crate(art, isDone) {
+    art.path('M8 30H56V63H8Z', '#b98a52', LINE, 1.8);
+    art.path('M8 30H56V36H8Z', '#8a5a2c', LINE, 1);
+    art.line('M20 36V63M44 36V63', '#8a5a2c', 2);
+    art.path('M22 42H42V55H22Z', '#fffdf2', LINE, 1);
+    art.words('HOLY', 32, 44, '#8a1c22', 0.7);
+    if (isDone) {
+      art.path('M6 30L14 8L60 14L56 30Z', '#1c1420', LINE, 1.4);
+      art.within({ x: 8, y: 29, turn: -0.9 }, () =>
+        art.path('M0 -4H46V2H0Z', '#b98a52', LINE, 1.5),
+      );
+      for (const x of [22, 32, 42])
+        art.path(`M${x - 5} 30Q${x} 18 ${x + 5} 30Z`, '#fffdf2', LINE, 0.9);
+    } else {
+      art.path('M27 26H37V35H27Z', '#e8c35a', LINE, 1.2);
+      art.oval(32, 26, 4, 5, null, LINE, 2.6);
+    }
+  },
+  ledger(art, isDone) {
+    art.path('M12 38H52V63H12Z', '#4a2f1a', LINE, 1.6);
+    art.path('M9 32H55V39H9Z', '#8a5a2c', LINE, 1.4);
+    art.within({ x: 32, y: 24, turn: -0.05 }, () => {
+      art.path('M-20 -13H20V9H-20Z', '#fffdf2', LINE, 1.4);
+      art.words('SWORDS', 0, -11, '#8a1018', 0.8);
+      art.words(isDone ? 'IN' : 'OUT', 0, -3, isDone ? '#2f7a3a' : '#a01f2c', 1.3);
+    });
+    art.line('M52 30L60 14', LINE, 4);
+    art.line('M52 30L60 14', '#e8c35a', 2.4);
+  },
+  spool(art, isDone) {
+    art.path('M16 48H48V63H16Z', '#5a3820', LINE, 1.6);
+    art.path('M20 52H44V59H20Z', '#8a5a2c', LINE, 1);
+    if (isDone) {
+      art.words('TAKEN', 32, 53, '#ffe0a0', 0.66);
+      return;
+    }
+    art.path('M20 18H44V23H20ZM20 41H44V46H20Z', '#e8c35a', LINE, 1.4);
+    art.path('M23 23H41V41H23Z', '#c8202c', LINE, 1.2);
+    for (let turn = 0; turn < 5; turn++)
+      art.line(`M23 ${26 + turn * 3.4}L41 ${25 + turn * 3.4}`, '#ff8a7a', 1);
+    art.line('M46 6L30 34', LINE, 3.4);
+    art.line('M46 6L30 34', '#f4f7fb', 2);
+  },
+  bell(art, isDone) {
+    art.path('M28 30H36V63H28Z', '#c99a4c', LINE, 1.4);
+    art.path('M18 59H46V63H18Z', '#8a6430', LINE, 1.3);
+    art.path('M14 30Q15 8 32 8T50 30L54 34H10Z', isDone ? '#8a7a5a' : '#ffd84a', LINE, 1.7);
+    art.oval(32, 36, 4, 3.4, '#8a5a18', LINE, 1.1);
+    if (isDone) {
+      art.path('M12 18H52V28H12Z', '#fffdf2', LINE, 1.1);
+      art.words('QUIET', 32, 20, '#8a1018', 0.86);
+    } else art.line('M20 26Q21 14 30 12', '#fff8d8', 2.4);
+  },
+  /** One end of a seam, before and after. */
+  stitch(art, isDone) {
+    art.path('M30 20H34V63H30Z', '#8a6430', LINE, 1.2);
+    art.path('M22 60H42V63H22Z', '#8a6430', LINE, 1.2);
+    art.path('M4 8H60V34H4Z', '#8a1c22', LINE, 1.6);
+    art.path('M6.4 10.4H57.6V31.6H6.4Z', null, '#e8c35a', 1);
+    if (isDone)
+      for (let x = 10; x < 56; x += 7)
+        art.line(`M${x} 17L${x + 4} 25M${x + 4} 17L${x} 25`, '#ffe9b0', 2);
+    else {
+      art.line('M9 21H55', '#ffe9b066', 1.2);
+      art.line('M44 6L32 24', '#f4f7fb', 2.4);
+    }
+  },
+  /** For making a form there has never been. */
+  press(art, isDone) {
+    art.path('M10 44H54V63H10Z', '#4a4a5c', LINE, 1.6);
+    art.path('M14 38H50V45H14Z', '#8e96a3', LINE, 1.3);
+    art.path('M18 32H46V39H18Z', '#fffdf2', LINE, 1.1);
+    art.path('M28 8H36V28H28Z', '#aeb6c2', LINE, 1.3);
+    art.path(isDone ? 'M18 26H46V33H18Z' : 'M18 16H46V23H18Z', '#d8322b', LINE, 1.4);
+    art.path('M20 4H44V9H20Z', '#2a2430', LINE, 1.1);
+    art.words(isDone ? 'DONE' : 'READY', 32, 50, isDone ? '#7dff8a' : '#ffb03b', 0.8);
+  },
+};
+export function goal(art, look, isDone) {
+  goals[look](art, isDone);
 }
 
 const ROMAN = [

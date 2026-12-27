@@ -6,6 +6,8 @@
 //
 // The poses are the same as in people.js. Whatever flies uses `left` and `right` to beat its wings.
 
+import { HOST, HOST_FLIES } from './host.js';
+
 const LINE = '#1c1420';
 const PLASTER = '#d9d3cd';
 const SHADE = '#8f8687';
@@ -340,8 +342,82 @@ function welder(art, { left, right, isUp, isBack, flinch }) {
   halo(art, 32, 5, 11, 0);
 }
 
-const FIGURES = { hauler, nailer, foreman, apprentice, inspector, welder };
-const FLIES = ['apprentice', 'inspector'];
+/** Four legs, because it's a trestle, and a bucket for a head. He walks behind a sheet of it. */
+function drywaller(art, about) {
+  unsheeted(art, about);
+  if (about.isBack) return;
+  const { isUp, flinch, left } = about;
+  art.within(
+    { x: 32, y: 36 + (isUp ? -5 : left * 0.3), turn: flinch ? 0.16 : isUp ? -0.12 : 0 },
+    () => {
+      art.path('M-21 -25L20 -27L22 24L-20 26Z', '#d8d2c4', LINE, 1.8);
+      art.path('M-21 -25L20 -27L20.4 -23L-20.6 -21Z', '#f2ede2');
+      art.path('M-20.4 -4L21 -5.4V-1L-20.2 1Z', '#efe6cf', '#b8ad98', 0.8);
+      for (const [x, y] of [
+        [-16, -17],
+        [16, -18],
+        [-15, 18],
+        [17, 17],
+        [-16, 8],
+        [17, -9],
+      ])
+        art.oval(x, y, 1.4, 1.4, '#8e8690');
+      // The holes are for looking through. He has made two, and one of them is wrong.
+      art.oval(-6, -13, 4, 3, '#1c1420', '#a59d8e', 1.2);
+      art.oval(7, -12, 3.4, 3.4, '#1c1420', '#a59d8e', 1.2);
+      art.oval(-6, -13, 1.5, 1.5, HOT);
+      art.oval(7, -12, 1.5, 1.5, HOT);
+      art.words('THIS SIDE', 0, 6, '#8a1c22', 0.8);
+      art.words('OUT', 0, 13, '#8a1c22', 0.8);
+      for (const side of [-1, 1]) art.path(`M${side * 21 - 4} -2h8v7h-8Z`, PLASTER, LINE, 1.1);
+    },
+  );
+}
+
+/** The same, once it has been broken. He's rather lost without it. */
+function unsheeted(art, { left, right, isUp, isBack, flinch }) {
+  for (const [x, lift] of [
+    [-13, left],
+    [-5, right],
+    [5, left],
+    [13, right],
+  ])
+    limb(art, `M${32 + x * 0.6} 40L${32 + x} ${61 + lift * 0.7}`, 4, '#c79b62');
+  for (const side of [-1, 1])
+    art.within({ x: 32 + side * 10, y: 22, wide: side, tall: 1 }, () => {
+      art.path('M0 0L18 -13L23 -6L9 8Z', '#aeb6c2', LINE, 1.2); // two trowels
+      art.line('M3 0L19 -9', '#e6ebf2', 1.2);
+    });
+  art.path('M18 20Q32 14 46 20L43 42Q32 47 21 42Z', '#e9e4da', LINE, 1.4);
+  art.path('M21 20L27 18L28 44L22 42ZM43 20L37 18L36 44L42 42Z', ORANGE, LINE, 0.9);
+  if (isBack) art.path('M21 19H43V42H22Z', ORANGE, LINE, 1);
+  art.line('M22 32H42', STRIPE, 2.6);
+  limb(art, isUp ? 'M19 24Q8 16 14 6' : 'M19 24Q10 32 13 42', 5.6);
+  limb(art, isUp ? 'M45 24Q56 16 50 6' : 'M45 24Q54 32 51 42', 5.6);
+  art.within({ x: 32, y: 13, turn: flinch ? -0.4 : 0 }, () => {
+    art.path('M-8 -8H8L6.4 8H-6.4Z', '#f4f4f4', LINE, 1.4);
+    art.path('M-9 -9H9V-6H-9Z', '#cfd5da', LINE, 1);
+    art.path('M-8 -6Q-6 -1 -4 -6T0 -6T4 -5T8 -6', '#fffdf2', '#c8c0b0', 0.8);
+    if (isBack) return;
+    for (const side of [-1, 1]) art.oval(side * 3, 0.6, 1.7, 1.9, '#1c1420');
+    for (const side of [-1, 1]) art.oval(side * 3, 0.6, 0.8, 0.9, HOT);
+    art.line('M-3 5.4Q0 3.6 3 5.4', LINE, 1.1);
+  });
+  halo(art, 32, 2.4, 9, 0.3);
+}
+
+const FIGURES = {
+  hauler,
+  nailer,
+  foreman,
+  apprentice,
+  inspector,
+  welder,
+  drywaller,
+  unsheeted,
+  ...HOST,
+};
+const FLIES = ['apprentice', 'inspector', ...HOST_FLIES];
 export const CREW = Object.keys(FIGURES);
 
 export function crewMember(art, kind, pose) {
@@ -375,8 +451,14 @@ export const crewParts = {
   helmet: (art, kind) =>
     art.within({ y: 16 }, () => {
       const color =
-        { hauler: '#ffd23c', apprentice: '#4fae4a', foreman: '#d8322b', welder: '#c8571c' }[kind] ??
-        '#f4f4f4';
+        {
+          usher: '#e8b83a',
+          quartermaster: '#33465e',
+          hauler: '#ffd23c',
+          apprentice: '#4fae4a',
+          foreman: '#d8322b',
+          welder: '#c8571c',
+        }[kind] ?? '#f4f4f4';
       art.path('M18 32Q18 14 32 14T46 32Z', color, LINE, 1.4);
       art.path('M13 31H51V35H13Z', color, LINE, 1.2);
     }),

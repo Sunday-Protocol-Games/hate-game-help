@@ -21,9 +21,9 @@ export class Band {
     this.mix.ratio.value = 5;
     this.mix.attack.value = 0.004;
     this.mix.release.value = 0.12;
-    const output = audio.createGain();
-    output.gain.value = VOLUME;
-    this.mix.connect(output).connect(destination);
+    this.output = audio.createGain();
+    this.output.gain.value = VOLUME;
+    this.mix.connect(this.output).connect(destination);
     this.echo = this.#makeEcho();
   }
 
@@ -38,6 +38,12 @@ export class Band {
       this.#recorded.set(name, null);
       this.#recorded.set(name, await record(kind, note, this.audio.sampleRate));
     }
+  }
+
+  /** At once, in the middle of a note, and the echo too. */
+  silence(isSilent) {
+    this.output.gain.cancelScheduledValues(0);
+    this.output.gain.value = isSilent ? 0 : VOLUME;
   }
 
   /** Whatever is ringing stops, because another song is about to start. */

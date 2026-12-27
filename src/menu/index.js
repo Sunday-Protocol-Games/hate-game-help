@@ -6,11 +6,25 @@ import { endings, how, pages, refusals, startOver, sticker } from '../../content
 import { drawing, letter } from './lettering.js';
 
 const LOGO = new URL('../../content/art/logo.png', import.meta.url).href;
-const SWITCHES = ['interference', 'runs', 'helpful', 'harmless', 'log', 'sound', 'music', 'bloody'];
+/** The floor that each begins on: its `id`. */
+const EPISODES = pages.episodes.items.map(([does]) => does);
+const LEADS_TO = ['options', 'how', 'order', 'credits'];
+const SWITCHES = [
+  'interference',
+  'runs',
+  'tilts',
+  'helpful',
+  'harmless',
+  'log',
+  'sound',
+  'music',
+  'bloody',
+];
 
 /**
  * The menu, which stands in front of the game while it waits. `hooks` are what it can ask for:
- * `begin(busy)`, `back(byMouse)`, `change(name, isOn)` and `blip(name)`.
+ * `begin(busy, byMouse, episode)`, `back(byMouse)`, `change(name, isOn)`, `blip(name)`, and `saved()`, which
+ * says what there is to carry on with.
  *
  * Every item is a button, so a mouse, a thumb, Tab and a screen reader all work as they do anywhere.
  * The arrows and the hand are for everybody who remembers menus like this one.
@@ -20,7 +34,7 @@ export class Menu {
   #hooks;
   #page = null;
   #hand = drawing(44, 24, pointer, 1);
-  #settings = { sound: true, music: true };
+  #settings = { sound: true, music: true, tilts: true };
   #refused = 0;
   #under = 'main'; // where a page goes back to
   isGoing = false; // whether there's a morning to go back to
@@ -90,7 +104,9 @@ export class Menu {
     const list = make('ul');
     const first = page === 'end' ? (this.#lastResult.ending[2] ?? []) : [];
     const wanted = [...first, ...(pages[page].items ?? [])].filter(
-      ([does]) => does !== 'back' || this.isGoing,
+      ([does]) =>
+        (does !== 'back' || this.isGoing) &&
+        (does !== 'carry' || (!this.isGoing && this.#hooks.saved())),
     );
     for (const [does, says, hint] of wanted)
       list.append(this.#item(does, does === 'begin' && this.isGoing ? startOver : says, hint));
@@ -98,7 +114,8 @@ export class Menu {
     this.#hint = make('p', { className: 'hint', id: 'menu-hint' });
     this.#hint.setAttribute('role', 'status');
     const before =
-      { how: () => [listOfKeys()], end: () => tally(this.#lastResult) }[page]?.() ?? [];
+      { how: () => [listOfKeys()], end: () => tally(this.#lastResult) }[page]?.() ??
+      (pages[page].text ?? []).map((textContent) => make('p', { className: 'full', textContent }));
     return [...before, list, this.#hint];
   }
   #hint = null;
@@ -108,7 +125,7 @@ export class Menu {
     const button = make('button', { type: 'button', className: 'item' });
     const name = make('span', { className: 'name' });
     button.dataset.does = does;
-    button.dataset.hint = hint;
+    button.dataset.hint = does === 'carry' ? `${hint} ${titled(this.#hooks.saved().name)}.` : hint;
     letter(name, says, does === 'bloody' ? 'blood' : 'fire');
     button.append(name);
     if (does === 'bloody') {
@@ -151,17 +168,22 @@ export class Menu {
       this.#settings[does] = !this.#settings[does];
       this.#show(button);
       this.#hooks.change(does, this.#settings[does]);
-    } else if (does === 'begin') this.open('busy');
-    else if (does === 'options' || does === 'how') this.open(does);
+    } else if (does === 'begin') this.open('episodes');
+    else if (EPISODES.includes(does)) {
+      this.#episode = does;
+      this.open('busy');
+    } else if (LEADS_TO.includes(does)) this.open(does);
     else if (does === 'up') this.#goUp();
     else if (does === 'home') this.#hint.textContent = refusals[this.#refused++ % refusals.length];
-    else if (['back', 'next', 'again'].includes(does)) this.#hooks[does](byMouse);
-    else this.#hooks.begin(does, byMouse);
+    else if (['back', 'next', 'again', 'carry'].includes(does)) this.#hooks[does](byMouse);
+    else this.#hooks.begin(does, byMouse, this.#episode);
   }
+  #episode = EPISODES[0];
 
   #goUp() {
-    if (this.#page !== this.#under) {
-      const from = this.#page === 'busy' ? 'begin' : this.#page;
+    if (this.#page === 'busy') this.open('episodes', { on: this.#episode });
+    else if (this.#page !== this.#under) {
+      const from = this.#page === 'episodes' ? 'begin' : this.#page;
       this.open(this.#under, { on: from });
     } else if (this.isGoing) this.#hooks.back(false);
   }
@@ -202,6 +224,11 @@ function tally({ ending, rows }) {
     list.append(term, detail);
   }
   return [make('p', { className: 'full', textContent: ending[1] }), list];
+}
+
+/** THE MAIL ROOM, as it would be in a sentence. */
+function titled(name) {
+  return name.toLowerCase().replace(/\bmars\b/, 'Mars');
 }
 
 function make(tag, properties = {}) {

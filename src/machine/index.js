@@ -16,18 +16,22 @@ import { CODE, SUPPLIES, TICK, TICKS_PER_SECOND, TOOL_NAMES } from '../game/rule
 import { VisitorLog } from '../log/index.js';
 import { Mess } from '../mess/index.js';
 import { createPicture } from '../picture/index.js';
+import { onGlass } from '../picture/letters.js';
+import { MAP_SIZES } from '../picture/map.js';
 import { Sound } from '../sound/index.js';
 import { Controls } from './controls.js';
 
 const MOST_TICKS_AT_ONCE = 5;
 const MESSAGE_FOR = 3.6; // seconds
 const REMARK_AFTER = 1.3;
+const SAVED_AS = 'help: the desk';
 const ENDS_AFTER = 3.5; // so that whoever has just sat down can be looked at
 
 /**
  * Runs the game. `parts` are the elements that it needs: `screen`, `stick`, `knob`, `fire`, `second`,
- * and `log`, which a screen reader reads out. `onEnd` is told when it's over, and `onPause` when
- * somebody asks for the options.
+ * and `log`, which a screen reader reads out. `onEnd` is told when it's over, `onPause` when somebody
+ * asks for the options, and `onMap` when the map is opened or put away. `onMove` is given whatever takes
+ * him to another floor, to do when it likes, and nothing moves while `isHeld` says so.
  */
 export class Machine {
   options = {
@@ -37,6 +41,7 @@ export class Machine {
     harmless: false,
     busy: 'quiet',
     runs: false,
+    tilts: true,
   };
   game = null;
   #parts;
@@ -52,6 +57,8 @@ export class Machine {
   #remarks = 0;
   #remark = null;
   #overAt = null;
+  #map = MAP_SIZES[0];
+  #hasSeenMap = false; // the joke is only funny once
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(parts, hooks) {
@@ -61,7 +68,7 @@ export class Machine {
     this.controls = new Controls(parts, {
       onPress: (control) => this.#press(control),
       isOn: () => this.#isRunning,
-      onCheat: (word) => (word === 'supplies' ? this.#openTheCloset() : this.#skip()),
+      onCheat: (word) => this.#cheat(word),
       onMouseFreed: () => this.#isRunning && hooks.onPause(),
       signal: new AbortController().signal,
     });
@@ -73,35 +80,56 @@ export class Machine {
   }
 
   /** A new morning. */
-  reset() {
-    this.#open(0);
+  reset(id = levels[0].id) {
+    this.#open(find(id));
   }
 
-  get hasNext() {
-    return this.floor + 1 < levels.length;
+  get level() {
+    return levels[this.floor];
+  }
+
+  /** Where this floor goes next, or -1 from the last one. A way out can lead to somewhere of its own. */
+  get #next() {
+    const to = this.game.exit?.to ?? this.level.next;
+    return to ? find(to) : -1;
   }
 
   /** The next floor, with everything that he's carrying. */
   goDown() {
-    this.#open(this.floor + 1, this.game.packUp());
+    if (this.#next >= 0) this.#open(this.#next, this.game.packUp());
+  }
+
+  /** What was going on when somebody last closed the page: `{ floor, busy }`, or null. */
+  get saved() {
+    const kept = read();
+    return kept && find(kept.id) > 0 ? { name: levels[find(kept.id)].name, busy: kept.busy } : null;
+  }
+
+  carryOn() {
+    const { id, busy, kit } = read();
+    this.setOptions({ busy });
+    this.#open(find(id), kit);
   }
 
   /** The same floor again, as he was when he came to it. */
   tryAgain() {
-    this.#open(this.floor, this.#kit);
+    this.#open(this.floor, this.#kit, this.game.chart);
   }
 
-  #open(floor, kit) {
+  #open(floor, kit, chart) {
     const level = levels[floor];
     this.floor = floor;
     this.#kit = kit;
-    this.game = new Game(level, { busy: this.options.busy, kit });
+    // The first floor has nothing to remember, and whoever looks in mustn't lose what he had.
+    if (floor > 0) keep({ id: level.id, busy: this.options.busy, kit });
+    this.game = new Game(level, { busy: this.options.busy, kit, chart });
+    this.#showMap(MAP_SIZES[0]);
     this.#sound.learn(Object.values(level.music));
     this.mess = new Mess(this.game.plan);
     this.log = new VisitorLog();
-    const opening = floor ? 'arrived' : 'quiet';
-    this.#message = { text: notices[opening], until: MESSAGE_FOR * 1.5 };
-    if (floor) this.log.lines = [logged[opening]];
+    const { arrived } = level.says ?? {};
+    this.#message = { text: onGlass(arrived) ?? notices.quiet, until: MESSAGE_FOR * 1.5 };
+    if (arrived) this.log.lines = [arrived];
     this.#overAt = null;
     this.#remark = null;
     this.setOptions({});
@@ -153,16 +181,48 @@ export class Machine {
     this.#writeLog();
   }
 
-  #skip() {
-    if (!this.hasNext) return;
-    this.goDown();
-    this.#say(notices.skipped);
+  #cheat(word) {
+    const { game } = this;
+    if (word === 'supplies') return this.#openTheCloset();
+    if (word === 'blueprint') {
+      game.chart.showAll(game.places);
+      this.#say(notices.blueprint);
+      if (this.#map === 'off') this.#showMap('all');
+      return;
+    }
+    const to = word === 'feast' ? 'feast' : this.level.next;
+    if (!to) return;
+    this.#hooks.onMove(() => {
+      this.#open(find(to), game.packUp());
+      this.#say(notices.skipped);
+    });
+  }
+
+  /** Off, close up, the whole floor, and off again. */
+  turnMap() {
+    if (!this.#isRunning) return;
+    const next = MAP_SIZES[(MAP_SIZES.indexOf(this.#map) + 1) % MAP_SIZES.length];
+    this.#showMap(next);
+    if (next !== 'near') return;
+    if (!this.#hasSeenMap) this.#say(notices.map);
+    this.#hasSeenMap = true;
+    this.log.write(logged.map);
+    this.#writeLog();
+  }
+
+  #showMap(size) {
+    this.#map = size;
+    this.#hooks.onMap(size !== 'off');
   }
 
   #press(control) {
     if (control === 'log') {
       this.log.write(this.log.describe(this.game));
       this.#writeLog();
+      return false;
+    }
+    if (control === 'map') {
+      this.turnMap();
       return false;
     }
     if (control !== 'options') return true;
@@ -178,7 +238,8 @@ export class Machine {
     requestAnimationFrame((next) => this.#runFrame(next));
     const elapsed = (now - this.#lastFrameAt) / 1000;
     this.#lastFrameAt = now;
-    if (this.#isRunning) {
+    if (this.#isRunning && this.#hooks.isHeld()) this.#ticksOwed = 0;
+    else if (this.#isRunning) {
       this.#ticksOwed = Math.min(MOST_TICKS_AT_ONCE, this.#ticksOwed + elapsed * TICKS_PER_SECOND);
       if (this.#ticksOwed < 1) return;
       for (; this.#ticksOwed >= 1 && this.#isRunning; this.#ticksOwed--) this.#tick();
@@ -190,7 +251,7 @@ export class Machine {
     const { game, mess } = this;
     const isSaid = this.#isRunning && this.#message && game.time < this.#message.until;
     const message = isSaid ? this.#message.text : null;
-    this.draw(game, mess, { calm: this.#calm.matches, message });
+    this.draw(game, mess, { calm: this.#calm.matches, message, map: this.#map });
     setText(this.#parts.fire, tools[game.player.tool]);
     setText(this.#parts.other, others[game.player.tool] ?? 'Nothing');
   }
@@ -200,6 +261,10 @@ export class Machine {
     const keys = this.controls.read();
     // Shift does whichever of the two isn't usual.
     if (this.options.runs) keys.run = !keys.run;
+    if (!this.options.tilts) {
+      game.player.tilt = 0;
+      Object.assign(keys, { tilt: 0, up: 0 });
+    }
     game.step(keys);
     const events = game.takeEvents();
     mess.calm = this.#calm.matches;
@@ -219,14 +284,19 @@ export class Machine {
     if (game.time > this.#overAt) this.#hooks.onEnd(game, mess);
   }
 
-  #react({ name, harm, about }) {
+  #react({ name, harm, about, says }) {
     const { mess, game } = this;
     this.#sound.effect(name === 'hit' && harm > 1 ? 'whack' : name);
     if (name === 'bothered') navigator.vibrate?.(40);
-    if (notices[name] && name !== 'blind') this.#say(notices[name]);
+    if (says) this.#say(onGlass(says));
+    else if (notices[name] && name !== 'blind') this.#say(notices[name]);
     if (name !== 'served') return;
-    if (about.isDale) this.#say(about.timesDown < 3 ? notices.daleDown : notices.daleDone);
-    else this.#say(served[(game.served - 1) % served.length]);
+    if (about.isBoss) {
+      const { bossDown, bossDone } = this.level.says ?? {};
+      const isDone = about.timesDown >= game.bossTimes;
+      if (isDone) this.#say(onGlass(bossDone) ?? notices.daleDone);
+      else this.#say(onGlass(bossDown) ?? notices.daleDown);
+    } else if (!says) this.#say(served[(game.served - 1) % served.length]);
     if (mess.interference) {
       this.#sound.effect('choir');
       this.#sound.effect('clatter');
@@ -259,7 +329,7 @@ export class Machine {
   }
 }
 
-function tuneFor({ stage, isOver, level, tools: { codeAt }, time }) {
+function tuneFor({ stage, isOver, level, tools: { codeAt }, time, isBossHere }) {
   if (stage === 'quiet' || isOver) return 'lobby';
   // Nobody plays while the Tax Code is coming down. Then they start again from the top.
   if (
@@ -267,7 +337,29 @@ function tuneFor({ stage, isOver, level, tools: { codeAt }, time }) {
     time - codeAt < CODE.waits + CODE.volumes * CODE.every + CODE.indexWaits + 1
   )
     return null;
-  return level.music[stage === 'dale' ? 'dale' : 'crew'];
+  return (isBossHere && level.music.dale) || level.music.crew;
+}
+
+const find = (id) => levels.findIndex((level) => level.id === id);
+
+/**
+ * The floor that somebody is on, and what he came to it with. It stays in this browser, and it's sent
+ * nowhere. A browser may refuse, and then there's only nothing to go back to.
+ */
+function keep(state) {
+  try {
+    localStorage.setItem(SAVED_AS, JSON.stringify(state));
+  } catch {
+    // Private windows, mostly.
+  }
+}
+
+function read() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_AS));
+  } catch {
+    return null;
+  }
 }
 
 /** Writing the same text again would make some screen readers say it again. */
