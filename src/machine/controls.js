@@ -16,13 +16,15 @@ const HELD = {
   d: 'sideRight',
   ',': 'sideLeft',
   '.': 'sideRight',
-  ' ': 'fire',
+  ' ': 'hop',
+  enter: 'fire',
   shift: 'run',
   pageup: 'up',
   pagedown: 'down',
   t: 'face', // turns you to the nearest person
   g: 'way', // turns you to the way on
   f: 'other', // the tool's second use
+  e: 'stamp',
 };
 const PRESSED = { q: 'next', b: 'bell', l: 'log', m: 'map', o: 'options', escape: 'options' };
 /** They're in the walkthrough, and nowhere else. None can have an O or a Q in it: those do something. */
@@ -85,6 +87,8 @@ export class Controls {
       run: Boolean(down('run')) || (Math.hypot(this.#lean.x, this.#lean.y) > 0 && this.#isAtEdge),
       fire: Boolean(down('fire')),
       other: Boolean(down('other')),
+      stamp: Boolean(down('stamp')),
+      hop: Boolean(this.#tapped.hop), // once for each press
       bell: Boolean(this.#tapped.bell),
       next: this.#wheel || (this.#tapped.next ? 1 : 0),
       tool: this.#tool,
@@ -169,6 +173,7 @@ export class Controls {
         return;
       }
       if (event.button === 0) this.#press('fire');
+      if (event.button === 1) this.#press('stamp');
       if (event.button === 2) this.#press('other');
     });
     this.#on(document, ['pointerlockchange'], () => {
@@ -176,8 +181,11 @@ export class Controls {
     });
     this.#on(window, ['pointerup', 'pointercancel'], (event) => {
       if (event.target !== screen) return;
-      if (event.button !== 2) this.#held.fire = false;
-      if (event.button !== 0) this.#held.other = false;
+      // -1 is all of them: the browser has taken the pointer away.
+      const isUp = (button) => event.button === button || event.button < 0;
+      if (isUp(0)) this.#held.fire = false;
+      if (isUp(1)) this.#held.stamp = false;
+      if (isUp(2)) this.#held.other = false;
     });
     this.#on(window, ['wheel'], (event) => {
       if (!this.#mouseTurns || event.timeStamp - this.#wheeledAt < WHEEL_WAITS) return;

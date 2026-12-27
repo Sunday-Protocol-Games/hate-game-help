@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import levels from '../content/levels/index.js';
-import { BLAST, PEOPLE, PLAYER, SCROLL, STAGGERS, TOOLS } from '../src/game/rules.js';
+import { BLAST, PEOPLE, PLAYER, SCROLL, STAGGERS, STAMP, TOOLS } from '../src/game/rules.js';
 import { mapOf } from './guide.js';
 
 const read = (file) => readFileSync(new URL(`../docs/${file}`, import.meta.url), 'utf8');
@@ -29,6 +29,12 @@ test('the walkthrough is right about every visitor and every tool', () => {
       kind,
     );
   }
+  assert.match(
+    guide,
+    new RegExp(
+      `It takes\\s+${STAMP.harm}, reaches a little over ${Math.floor(STAMP.reach)} meters`,
+    ),
+  );
   assert.ok(guide.includes(`Break the sheet (${PEOPLE.drywaller.shield})`));
   for (const [key, name, harm] of [
     [1, 'Clipboard', TOOLS.clipboard.harm],

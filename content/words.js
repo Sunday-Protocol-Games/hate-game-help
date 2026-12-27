@@ -31,7 +31,7 @@ export const notices = {
   'got shredder': 'THE SHREDDER. A YEAR OF CONFIDENTIAL DOCUMENTS, ALL AT ONCE.',
   'got rope': 'THE QUEUE ROPE. NOBODY CUTS IN LINE. SECOND USE: ACROSS A DOOR.',
   'got tube': 'THE PNEUMATIC TUBE. URGENT MAIL. SECOND USE: IT WAITS FOR THE BELL.',
-  'got extinguisher': 'THE EXTINGUISHER. FREEZE HIM, THEN USE THE CLIPBOARD.',
+  'got extinguisher': 'THE EXTINGUISHER. FREEZE HIM, THEN STAMP HIM: THE SECOND BUTTON, OR E.',
   'got buffer': 'THE FLOOR BUFFER. HOLD ON.',
   'got terms': 'THE TERMS AND CONDITIONS. NOBODY HAS EVER GOT TO THE END.',
   'got code': 'THE WHOLE CODE. IN CASE OF EVERYTHING.',
@@ -46,7 +46,7 @@ export const notices = {
   sunk: 'NO SWIMMING.',
   scalded: 'YOU FELL IN THE LAKE. THERE IS A SIGN.',
   fellIn: 'THAT IS THE PIT. THE BRIDGE COMES UP WHEN NUMBERS ARE CALLED.',
-  frozen: 'HE IS FROZEN. ONE KNOCK WILL DO IT.',
+  frozen: 'HE IS FROZEN. SECOND BUTTON: STAMP HIM.',
   supplies: 'EVERYTHING IN THE CLOSET. SOMEBODY WILL HAVE TO SIGN FOR IT.',
   'got labels': 'A ROLL OF LABELS.',
   'got coffee': 'COFFEE. YOU CAN DO THIS. YOU HAVE DONE THIS SINCE THE FALL.',
@@ -136,7 +136,11 @@ export const others = {
   tube: 'Wait for the bell',
   extinguisher: 'Whole tank',
   buffer: 'Ride it',
+  stamp: 'Stamp him',
 };
+/** What the rubber stamp says, one after another. Six are as many as fit on a wheel. */
+export const verdicts = ['DENIED', 'VOID', 'PAST DUE', 'REJECTED', 'WRONG DESK', 'NO'];
+
 /** The map is the one that's on the wall beside the elevator, in every building. */
 export const map = {
   title: 'EVACUATION PLAN',
@@ -201,7 +205,7 @@ export const log = {
     'You have the queue rope. It brings somebody small to you, and you to a brass post. Its second use is to stretch it across a door.',
   'got tube': 'You have the pneumatic tube. It sends mail that explodes.',
   'got extinguisher':
-    'You have the extinguisher. It freezes whoever is close, and one knock with the clipboard does the rest.',
+    'You have the extinguisher. It freezes whoever is close. Then the second button is your rubber stamp, and one knock does the rest.',
   'got buffer': 'You have the floor buffer.',
   'got terms': 'You have the Terms and Conditions. They go off once, down the whole room.',
   'got code': 'You have the whole of the Tax Code, for once.',

@@ -6,10 +6,13 @@ import tunes from '../../content/tunes.js';
 import { Band } from './band.js';
 import { Chip, frequencyOf } from './chip.js';
 import { effects } from './effects.js';
+import { shredding } from './shredding.js';
 
 const SOON = 0.05;
 const LOOK_AHEAD = 0.14;
 const CHECK_EVERY = 40; // milliseconds
+const WAKES_WITHIN = 300; // the same
+const MOST_LATENCY = 0.35; // seconds. Headphones without a wire can be a quarter of one behind
 
 const DRUMS = {
   k: (chip, time) => chip.beep(130, time, 0.11, 0.9, { to: 42, wave: 'triangle' }),
@@ -56,6 +59,7 @@ export class Sound {
       this.#chip = new Chip(AudioContext);
       this.#band = new Band(this.#chip.audio, this.#chip.audio.destination);
       void this.#band.prepare(this.#names.map((name) => songs[name]));
+      setTimeout(() => this.#chip.prepare('shred', shredding)); // now, and not when it's wanted
     }
     return this.#chip;
   }
@@ -102,6 +106,17 @@ export class Sound {
     if (!this.#makeChip()) return;
     void this.#chip.audio.resume();
     effects[name]?.(this.#chip, this.#chip.now + 0.02);
+  }
+
+  /** A blip that something on the screen goes along with. Returns in how many milliseconds it will be heard. */
+  async cue(name) {
+    if (!this.#makeChip()) return 0;
+    const { audio } = this.#chip;
+    const tooLate = new Promise((resolve) => setTimeout(resolve, WAKES_WITHIN));
+    await Promise.race([audio.resume(), tooLate]);
+    if (audio.state !== 'running') return 0; // better silent than late
+    effects[name](this.#chip, this.#chip.now + SOON);
+    return Math.min(MOST_LATENCY, SOON + (audio.outputLatency || 0)) * 1000;
   }
 
   effect(name) {

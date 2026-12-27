@@ -73,6 +73,7 @@ export class Game {
   #events = [];
   #seats = 0;
   #saidLunchAt = -Infinity;
+  #hasStamped = false; // with the second button, which is still down
   hasGoneOn = false; // past the closet
   #seed;
   #floodAt = 0;
@@ -197,6 +198,16 @@ export class Game {
     this.#events.push({ name, x, y, z, about, says: this.level.says?.[name], ...more });
   }
 
+  /**
+   * The stamp has a key of its own. And when somebody frozen is within reach, the second button is the
+   * stamp too, until it's let go, or the rest of the tank would go off a moment later.
+   */
+  #wantsToStamp({ stamp, other }) {
+    const isForHim = Boolean(other && this.tools.frozenInReach);
+    this.#hasStamped = isForHim || Boolean(other && this.#hasStamped);
+    return stamp || isForHim;
+  }
+
   takeEvents() {
     const events = this.#events;
     this.#events = [];
@@ -214,9 +225,10 @@ export class Game {
       player.step(keys, TICK, this.#wantsToFace(keys));
       this.#pickUp();
       if (keys.bell && player.bellWaits === 0) this.#ring();
+      if (this.#wantsToStamp(keys)) this.tools.stamp();
       if (player.isReady) {
         if (keys.fire && !player.guardedFor) this.tools.use(keys);
-        else if (keys.other) this.tools.useOther(keys);
+        else if (keys.other && !this.#hasStamped) this.tools.useOther(keys);
       }
     }
     if (this.time > this.#floodAt) {

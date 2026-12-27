@@ -1,7 +1,7 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { log as words, names, tools } from '../../content/words.js';
+import { log as words, names, tools, verdicts } from '../../content/words.js';
 import { angleBetween } from '../game/player.js';
 
 const STEPS_IN_METER = 1.3;
@@ -33,7 +33,12 @@ export class VisitorLog {
 
   hear(events, game) {
     const { player, time } = game;
-    for (const { name, about, says } of events) {
+    for (const { name, about, says, number } of events) {
+      if (name === 'stamped')
+        this.#writeNow(
+          `You stamp ${names[about.kind]}: ${verdicts[number % verdicts.length]}.`,
+          time,
+        );
       if (says ?? words[name]) this.#writeNow(says ?? words[name], time);
       if (name === 'windup')
         this.#writeNow(
@@ -42,7 +47,7 @@ export class VisitorLog {
         );
       if (name === 'staggered' || name === 'frozen')
         this.#writeNow(
-          `${capital(names[about.kind])} ${name === 'frozen' ? 'is frozen' : 'is nearly finished'}, ${whereIs(about, player)}. The clipboard would do it.`,
+          `${capital(names[about.kind])} ${name === 'frozen' ? 'is frozen' : 'is nearly finished'}, ${whereIs(about, player)}. ${name === 'frozen' ? 'The stamp, E, would do it.' : 'The clipboard would do it.'}`,
           time,
         );
       if (name === 'blind')

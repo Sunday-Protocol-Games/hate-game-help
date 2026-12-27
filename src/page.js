@@ -69,8 +69,11 @@ const menu = new Menu(find('#menu'), {
 
 /** From one thing to another. Going back to the desk, or to a page of the menu, only takes a moment. */
 function shredTo(change) {
-  shredder.over(change);
-  if (shredder.isRunning) machine.blip('shred');
+  const changeAndPaint = () => {
+    change();
+    machine.show();
+  };
+  shredder.over(changeAndPaint, () => machine.cue('shred'));
 }
 
 function play(byMouse) {
@@ -114,7 +117,12 @@ mapButton.addEventListener('click', () => {
 addEventListener(
   'keydown',
   (event) => {
-    if (!shredder.isRunning || !menu.isOpen || ![' ', 'Enter'].includes(event.key)) return;
+    if (
+      !(shredder.isRunning || event.repeat) ||
+      !menu.isOpen ||
+      ![' ', 'Enter'].includes(event.key)
+    )
+      return;
     event.preventDefault();
     event.stopPropagation();
   },

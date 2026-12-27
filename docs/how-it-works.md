@@ -121,19 +121,23 @@ which is an old trick, and sounds like steel. Then it does it twice, a little ap
 
 ## 10. A screen that is shredded
 
-When you go from one thing to the next, the old picture has been dealt with, so it goes through the shredder. It's an ordinary web page,
-and a page can't take a photograph of itself, so [`src/shred/photo.js`](../src/shred/photo.js) draws it again from where the browser says that everything
-is. [`src/shred/strips.js`](../src/shred/strips.js) cuts that up.
+When you go from one thing to the next, the old picture has been dealt with, so it goes through the office shredder. A web page can't take
+a photograph of itself, so [`src/shred/photo.js`](../src/shred/photo.js) draws it again, from where the browser says that everything is.
 
-The trick is that a strip doesn't remember anything. How far it has fallen is worked out from one number, which is how long ago the
-knives passed the top of it:
+[`src/shred/feed.js`](../src/shred/feed.js) knows only two things: how far up the machine is, and how much of the page has gone in. The
+rest follows. A ribbon that's hanging in the window was, a moment ago, a piece of the page, and to know which piece you only have to
+go back up:
 
 ```js
-down = (PULL * loose ** 2) / 2;
+const row = slot - gone + down;
 ```
 
-That is how anything falls, from a strip of paper to an angel. Turning over is a trick too: a strip that turns is only drawn narrower,
-as the cosine of the angle, and once that's below zero you're looking at the back.
+If a frame is late, the page doesn't wait: it goes by the clock, and skips. A picture may skip, and nobody minds. A sound can't, so
+whatever has to match a sound goes by the time and never by counting frames.
+
+The sound, in [`src/sound/shredding.js`](../src/sound/shredding.js), is made from the same numbers, so both last as long. Listen for the motor: it's
+dragged down when the paper arrives, and races when it's gone. Leave that out, and it's only a buzz. The paper is noise, but a steady noise
+sounds like rain. Paper snaps, so it's hundreds of small snaps in each second, and no two are as loud.
 
 If your computer is set to show less motion, nothing is shredded, and the next thing is just there.
 

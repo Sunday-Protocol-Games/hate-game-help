@@ -26,6 +26,34 @@ function grip(art, x, y, size = 1) {
   });
 }
 
+/** What the other hand has: a rubber stamp, of the size that a whole visitor needs. */
+export function stamp(art) {
+  art.within({ x: 62, y: 74, turn: 0.16 }, () => {
+    art.path('M-6 -4H6L5 -34H-5Z', '#8a4a24', '#3a1c0c', 1.6);
+    art.oval(0, -8, 11, 9, '#a85c2e', '#3a1c0c', 1.6);
+    art.path('M-20 -32H20L25 -44H-25Z', '#6b3a1c', '#2a1408', 1.6);
+    art.path('M-40 -44H40V-60H-40Z', '#a86a36', '#2a1408', 2);
+    for (const grain of [-55.5, -50]) art.line(`M-36 ${grain}H36`, '#8a5228', 1);
+    art.path('M-40 -60H40V-67H-40Z', '#c8303c', '#4a0c12', 1.6); // the ink is wet
+    art.line('M-36 -65H30', '#ff7a72', 1.4);
+    art.path('M-23 -56H23V-47H-23Z', '#fffdf2', '#3a1c0c', 1);
+    art.words('OFFICIAL', 0, -54, '#8a1c22', 0.72);
+    art.within({ wide: -1, tall: 1 }, () => grip(art, 0, 6, 1));
+  });
+}
+
+/** And what it leaves behind, 112 by 44. */
+export function verdict(art, text) {
+  const wide = text.length * 6 * 1.55 + 14;
+  art.within({ x: 56, y: 22, turn: -0.13 }, () => {
+    const box = (out) =>
+      `M${-wide / 2 - out} ${-11 - out}H${wide / 2 + out}V${11 + out}H${-wide / 2 - out}Z`;
+    art.path(box(1), '#fff3e0', '#c8202e', 3);
+    art.path(box(-3), null, '#c8202e', 1.1);
+    art.words(text, 0, -5.4, '#c8202e', 1.55);
+  });
+}
+
 export const hands = {
   clipboard(art, used) {
     art.within(used ? { x: 61, y: 60, turn: -0.75 } : { x: 66, y: 74, turn: 0.14 }, () => {

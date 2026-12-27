@@ -16,6 +16,9 @@ export const PLAYER = {
   coffee: 30,
 };
 
+/** A hop is for feeling better, and for stepping over a fire. `early` is how long before he lands he may ask. */
+export const HOP = { up: 3.9, early: 0.14, overFire: 0.35 };
+
 /**
  * `reach` is how far, `cone` how wide (radians to each side), `wait` how long until it can be used
  * again, and `runsOn` what it needs. `other` is the second use: see src/game/toolbox.js.
@@ -114,6 +117,8 @@ export const SUPPLIES = {
   code: { most: 1, each: 1, withTool: 1 },
 };
 
+/** The rubber stamp is in the other hand, so it can be used whatever is in this one, and at any time. */
+export const STAMP = { reach: 3.2, cone: 0.6, harm: 5, push: 17, wait: 0.7, dries: 1.1 };
 export const GUARD = { turnsBack: 0.4, leaves: 0.25, wide: 1.1, stuns: 1.4, slows: 0.55 };
 export const BLAST = { reach: 3.6, harm: 18, push: 14, up: 10 };
 export const HOOK = { speed: 15, lifts: 11, most: 1.4, stuns: 1.1 };

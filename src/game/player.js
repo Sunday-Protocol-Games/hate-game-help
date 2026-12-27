@@ -1,7 +1,7 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { GUARD, PLAYER, SUPPLIES, TOOLS, TOOL_NAMES } from './rules.js';
+import { GUARD, HOP, PLAYER, SUPPLIES, TOOLS, TOOL_NAMES } from './rules.js';
 
 const QUICK_TURN = 9; // radians a second, when somebody asks to be faced
 const FALLING = 14;
@@ -21,10 +21,15 @@ export class Player {
   waits = 0; // until the tool can be used again
   bellWaits = 0;
   used = 9; // seconds since a tool was
+  stamped = 9; // and since the stamp was
   walked = 0;
   pushX = 0;
   pushY = 0;
   speedZ = 0;
+  isHopping = false;
+  #hopFrom = 0; // how high the floor was
+  #lent = 0; // how much of his height is only from a hop, in meters
+  #wantsToHop = 0; // seconds more
   hasHardcover = false; // it stops one thing, whatever it is
   hasCrackedTheDesk = false;
   forms = 0; // blank ones
@@ -51,10 +56,35 @@ export class Player {
 
   /** Thrown, by something of his own. */
   fly(angle, push, up) {
+    // The two of them together would get him anywhere, so what the hop gave him is taken off again.
+    if (this.isHopping) {
+      this.#lent = Math.max(0, this.z - this.#hopFrom);
+      this.speedZ = 0;
+    }
+    this.isHopping = false;
     this.pushX += Math.cos(angle) * push;
     this.pushY += Math.sin(angle) * push;
     this.speedZ = Math.max(this.speedZ, 0) + up;
     this.z += 0.02;
+  }
+
+  /**
+   * How high he is, for climbing. A hop doesn't count, or he could get to every ledge without the rope, and
+   * the rope would be no use to anybody.
+   */
+  get footing() {
+    return this.isHopping ? Math.min(this.z, this.#hopFrom) : this.z - this.#lent;
+  }
+
+  /** Not from the air. But whoever asks a moment before he lands means it. */
+  #hop(wants, dt) {
+    this.#wantsToHop = wants ? HOP.early : Math.max(0, this.#wantsToHop - dt);
+    if (!this.#wantsToHop || this.isInTheAir || this.speedZ > 0 || this.isRiding) return;
+    this.#wantsToHop = 0;
+    this.isHopping = true;
+    this.#hopFrom = this.z;
+    this.speedZ = HOP.up;
+    this.z += 0.001;
   }
 
   /** Whatever he has already is never made less. */
@@ -88,6 +118,7 @@ export class Player {
     this.waits = Math.max(0, this.waits - dt);
     this.bellWaits = Math.max(0, this.bellWaits - dt);
     this.used += dt;
+    this.stamped += dt;
     this.#turn(keys, dt, faced);
     this.guardedFor =
       keys.other && TOOLS[this.tool].guards && this.waits === 0 ? this.guardedFor + dt : 0;
@@ -96,11 +127,13 @@ export class Player {
     const side = keys.side ?? 0;
     const both = Math.max(1, Math.hypot(ahead, side));
     const pace = this.isRiding ? RIDES : this.guardedFor ? GUARD.slows : keys.run ? PLAYER.run : 1;
-    const far = (PLAYER.speed * pace * dt) / both;
+    const drag = this.isHopping && this.room.look.floor === 'fire' ? HOP.overFire : 1; // he looks down
+    const far = (PLAYER.speed * pace * drag * dt) / both;
     const [cos, sin] = [Math.cos(this.angle), Math.sin(this.angle)];
     const [fromX, fromY] = [this.x, this.y];
     this.plan.move(this, (cos * ahead - sin * side) * far, (sin * ahead + cos * side) * far);
     this.walked += Math.hypot(this.x - fromX, this.y - fromY);
+    this.#hop(keys.hop, dt);
     this.#fly(dt);
     this.#choose(keys);
   }
@@ -114,10 +147,16 @@ export class Player {
     const { floor, ceiling } = this.room;
     if (this.z < floor && this.speedZ <= 0) {
       this.z = Math.min(floor, this.z + 4 * dt);
+      this.isHopping = false;
+      this.#lent = 0;
       this.speedZ = 0;
       return;
     }
-    if (this.z === floor && this.speedZ <= 0) return;
+    if (this.z === floor && this.speedZ <= 0) {
+      this.isHopping = false;
+      this.#lent = 0;
+      return;
+    }
     this.speedZ -= FALLING * this.plan.gravity * dt;
     this.z = Math.min(this.z + this.speedZ * dt, Math.max(floor, ceiling - HEAD));
     if (this.z > floor || this.speedZ > 0) return;

@@ -1,6 +1,8 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
+import { shredding } from './shredding.js';
+
 /** A sound for each event in the game. Every one is given the chip and the time to start. */
 export const effects = {
   move(chip, time) {
@@ -81,6 +83,15 @@ export const effects = {
   frozen(chip, time) {
     for (const [index, note] of [1568, 2093, 2637].entries())
       chip.beep(note, time + index * 0.05, 0.3, 0.4, { wave: 'triangle' });
+  },
+  /** A big one, on a desk. */
+  stamp(chip, time) {
+    chip.noise(time, 0.06, 0.5, { pitch: 900 });
+  },
+  stamped(chip, time) {
+    chip.beep(170, time + 0.03, 0.2, 2.2, { to: 44, wave: 'triangle' });
+    chip.noise(time + 0.03, 0.07, 1.8, { pitch: 620 });
+    chip.noise(time + 0.1, 0.05, 0.5, { pitch: 2600 }); // it sticks a little, coming off
   },
   shattered(chip, time) {
     for (let bit = 0; bit < 9; bit++)
@@ -224,27 +235,9 @@ export const effects = {
       chip.noise(time + 0.1 + bit * 0.05, 0.04, 0.6, { pitch: 900 + bit * 210 });
   },
   /** The whole screen, running into the drain. */
-  /**
-   * The office shredder, as long as the knives take to climb the screen (src/shred/strips.js). The motor
-   * winds up, and is dragged down when the paper reaches it. Then come the knives, and last the paper, landing.
-   */
+  /** Too much is going on in it for a few beeps, so it's made as one long recording. */
   shred(chip, time) {
-    for (const apart of [1, 1.012]) {
-      chip.beep(48 * apart, time, 0.12, 0.8, { to: 118, wave: 'sawtooth', soft: 700 });
-      // Every sound here fades, and a motor doesn't, so it's a new one before the last has gone.
-      for (let turn = 0; turn < 7; turn++)
-        chip.beep((116 - turn * 3) * apart, time + 0.1 + turn * 0.11, 0.2, 0.7, {
-          wave: 'sawtooth',
-          soft: 640,
-        });
-      chip.beep(96 * apart, time + 0.84, 0.5, 0.5, { to: 34, wave: 'sawtooth', soft: 420 });
-    }
-    for (let bite = 0; bite < 22; bite++) {
-      const at = time + 0.1 + bite * 0.034;
-      chip.noise(at, 0.03, bite % 3 ? 0.9 : 1.4, { pitch: 1500 + (bite % 4) * 420, wide: 1.1 });
-    }
-    for (const at of [0.88, 0.97, 1.03, 1.14, 1.27])
-      chip.noise(time + at, 0.07, 0.3, { pitch: 4200, wide: 0.8 });
+    chip.recording('shred', shredding, time, 0.9);
   },
   unlocked(chip, time) {
     chip.noise(time, 0.05, 1, { pitch: 1800 });

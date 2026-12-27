@@ -17,8 +17,8 @@ export function createPicture(canvas) {
   const pen = new Pen();
   const view = new View(pen);
 
-  return (game, mess, { calm, message, map = 'off' }) => {
-    view.draw(game, mess, { calm });
+  return (game, mess, { calm, message, map = 'off', coming }) => {
+    view.draw(game, mess, { calm, coming });
     if (map === 'off') view.drawAim(game.isOnSomebody);
     else drawMap(pen, game, map);
     drawEdge(pen, game);

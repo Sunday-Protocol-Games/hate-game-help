@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import level from '../content/levels/lobby.js';
 import { Game } from '../src/game/game.js';
-import { CODE, SUPPLIES, TICKS_PER_SECOND, TOOL_NAMES, TOOLS } from '../src/game/rules.js';
+import { CODE, STAMP, SUPPLIES, TICKS_PER_SECOND, TOOL_NAMES, TOOLS } from '../src/game/rules.js';
 import { Worker } from '../src/game/worker.js';
 import { sighted } from './bots.js';
 
@@ -201,4 +201,46 @@ test('a canister goes where he looks: into the floor, or up to the ceiling', () 
     assert.equal(game.tools.canisters.length, 0, 'it has gone off');
     assert.equal(last < from, isLower);
   }
+});
+
+test('the stamp is for whoever is frozen, on the second button, and the tank waits', () => {
+  const game = room('extinguisher', ['hauler', 2]);
+  const [hauler] = game.workers;
+  const events = [];
+  const hold = (keys, seconds) => {
+    for (let tick = 0; tick < seconds * TICKS_PER_SECOND; tick++) {
+      game.step(keys);
+      events.push(...game.takeEvents().map(({ name }) => name));
+    }
+  };
+  game.harmless = true;
+  while (hauler.mood !== 'frozen' && game.time < 5) hold({ fire: true }, 0.05);
+  assert.equal(hauler.mood, 'frozen');
+  const { foam } = game.player.supplies;
+  hold({ other: true }, 1.5);
+  assert.ok(events.includes('shattered'));
+  assert.equal(hauler.patience, 0);
+  assert.equal(
+    game.player.supplies.foam,
+    foam,
+    'the button is still down, and nothing else went off',
+  );
+  assert.equal(game.player.tool, 'extinguisher');
+  hold({}, 0.1);
+  hold({ other: true }, 0.1);
+  assert.ok(game.player.supplies.foam < foam, 'and now it is the whole tank again');
+});
+
+test('the stamp has a key too: anybody near is hurt and sent back, whatever is in the other hand', () => {
+  const game = room('printer', ['foreman', 2], ['foreman', 9]);
+  const [near, far] = game.workers;
+  game.harmless = true;
+  const { y } = near;
+  once(game, { stamp: true }, 0.4);
+  assert.equal(near.patience, near.most - STAMP.harm);
+  assert.ok(near.y > y + 0.5);
+  assert.equal(far.patience, far.most);
+  assert.equal(game.tools.prints.length, 1);
+  run(game, STAMP.dries);
+  assert.equal(game.tools.prints.length, 0);
 });

@@ -1,13 +1,14 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { hands } from '../../content/art/hands.js';
+import { hands, stamp, verdict } from '../../content/art/hands.js';
 import { helper, parts, person, pillar } from '../../content/art/people.js';
 import { caller, goal, things, volume } from '../../content/art/things.js';
 import { banner, ceilings, floors, sign, SKIES, walls } from '../../content/art/walls.js';
 import { KIND_LIST } from '../mess/index.js';
 import { angleBetween } from '../game/player.js';
-import { PEOPLE, SCROLL } from '../game/rules.js';
+import { PEOPLE, SCROLL, STAMP } from '../game/rules.js';
+import { verdicts } from '../../content/words.js';
 import { Caster, VIEW_HEIGHT } from './caster.js';
 import { Lighting } from './lighting.js';
 import { ink, WIDTH, withGlow } from './pen.js';
@@ -32,6 +33,7 @@ const USED_FOR = {
   bell: 0.16,
   mop: 0.14,
 };
+const STAMP_FOR = 0.42; // seconds
 const CENTERED = ['shredder', 'tube', 'buffer', 'terms', 'code'];
 const PILLAR_FOR = 2.2;
 const SIZES = {
@@ -175,6 +177,11 @@ const held = createAlbum((name) => {
     { scale: HAND },
   );
 });
+const stamps = createAlbum((name) =>
+  name === 'hand'
+    ? toSquares(120, 96, inFirelight(stamp, 120, 96), { scale: HAND })
+    : toSquares(112, 44, (art) => verdict(art, name), { scale: 1.6 }),
+);
 const light = createAlbum((name) =>
   name === 'pillar'
     ? toSquares(32, 64, pillar, { scale: 2 })
@@ -194,6 +201,25 @@ const POSES = [
   'backLeft',
   'backRight',
 ];
+
+/** Which texture is on each part of a room. */
+function namesOf({ wall, floor, ceiling, upper, riser }) {
+  const sky = SKIES.find((one) => one === ceiling || one === wall) ?? 'sky';
+  return {
+    wall: `${SKIES.includes(wall) ? 'ceiling' : 'wall'}:${wall}`,
+    floor: `floor:${floor}`,
+    ceiling: `ceiling:${ceiling}`,
+    upper: upper && `wall:${upper}`,
+    riser: `wall:${riser}`,
+    sky: `ceiling:${sky}`,
+  };
+}
+
+/** What the rooms of a floor are covered with, by the names that `textures` knows. */
+function wallsOf({ rooms, look }) {
+  const names = rooms.flatMap((room) => Object.values(namesOf({ ...look, ...room.look })));
+  return [...new Set(names.filter(Boolean))].map((name) => () => textures(name));
+}
 
 /** Everybody who could turn up on a floor, and whatever they'd do. */
 function castOf({ crew = [], later = [], callers = [], lastCall = [], boss, dale, ally }) {
@@ -219,13 +245,14 @@ export class View {
   #looks = new WeakMap();
   #level = null;
   #toPaint = [];
+  #coming = null; // the floor after this one, once there's time for it
 
   constructor(pen) {
     this.pen = pen;
     this.caster = new Caster(pen.memory);
   }
 
-  draw(game, mess, { calm }) {
+  draw(game, mess, { calm, coming }) {
     const { player, plan, time } = game;
     // Whatever is heavy enough can be felt through the floor.
     const shaken = calm ? 0 : Math.sin(time * 47) * mess.shake * 0.06;
@@ -237,7 +264,7 @@ export class View {
       tilt: player.tilt,
       room: player.room,
     };
-    this.#paintAhead(game.level);
+    this.#paintAhead(game.level, coming);
     this.#light(game, mess);
     this.#hangSigns(plan, game.called);
     this.caster.draw(plan, eye, {
@@ -249,7 +276,9 @@ export class View {
     this.#drawTools(game, eye);
     this.#drawMess(game, mess, eye);
     this.#drawPillars(mess, time, eye, calm);
+    this.#drawPrints(game, eye);
     this.#drawHand(player, calm);
+    this.#drawStamp(player);
   }
 
   /** Heaven's help lights the whole hall, and so does whatever Dale fires. */
@@ -299,8 +328,12 @@ export class View {
    * To paint somebody takes a few hundredths of a second, which can be seen if it's done when he comes
    * through the door. So they're painted one at a time, from the moment that the floor begins.
    */
-  #paintAhead(level) {
+  #paintAhead(level, coming) {
     if (level !== this.#level) [this.#level, this.#toPaint] = [level, castOf(level)];
+    if (!this.#toPaint.length && coming && coming !== this.#coming) {
+      this.#coming = coming;
+      this.#toPaint = [...wallsOf(coming), ...castOf(coming)];
+    }
     this.#toPaint.shift()?.();
   }
 
@@ -323,16 +356,11 @@ export class View {
 
   #lookOf(room) {
     if (!this.#looks.has(room)) {
-      const { wall, floor, ceiling, upper, riser } = room.look;
-      const sky = SKIES.find((one) => one === ceiling || one === wall) ?? 'sky';
-      const isSky = SKIES.includes(wall);
+      const names = namesOf(room.look);
+      const look = Object.entries(names).map(([part, name]) => [part, name && textures(name)]);
+      const { floor } = room.look;
       this.#looks.set(room, {
-        wall: textures(`${isSky ? 'ceiling' : 'wall'}:${wall}`),
-        floor: textures(`floor:${floor}`),
-        ceiling: textures(`ceiling:${ceiling}`),
-        upper: upper && textures(`wall:${upper}`),
-        riser: textures(`wall:${riser}`),
-        sky: textures(`ceiling:${sky}`),
+        ...Object.fromEntries(look),
         // How fast the floor goes by, in meters a second. A belt's arrows point along it.
         flows: room.belt ?? (floor === 'fire' ? LAVA : null),
       });
@@ -569,6 +597,31 @@ export class View {
         bright: 256,
       });
     }
+  }
+
+  /** Each hangs in the air for a moment, after whoever it was about has gone. */
+  #drawPrints({ tools, time }, eye) {
+    for (const { x, y, z, number, at } of tools.prints) {
+      const age = (time - at) / STAMP.dries;
+      const picture = stamps(verdicts[number % verdicts.length]);
+      // Never so near that it can't be read, nor so low that the bar is in front of it.
+      const far = Math.hypot(x - eye.x, y - eye.y);
+      const size = Math.min(0.62, far * 0.26) * (age < 0.1 ? 1.5 - age * 5 : 1); // it comes down on him
+      const middle = Math.max(z, eye.z + (eye.tilt - 0.06) * far);
+      const up = middle - size / 2 + Math.max(0, age - 0.4) * far * 0.25;
+      this.caster.drawStanding(eye, { x, y, z: up, size, picture, bright: 256 });
+    }
+  }
+
+  /** In from the left, down, and away again. `STAMP_FOR` is how long that takes. */
+  #drawStamp({ stamped }) {
+    if (stamped >= STAMP_FOR) return;
+    const picture = stamps('hand');
+    const part = stamped / STAMP_FOR;
+    const away = part < 0.2 ? 1 - part / 0.2 : Math.max(0, (part - 0.5) / 0.5);
+    const x = WIDTH / 2 - picture.width / 2 - 12 - away * 190;
+    const y = VIEW_HEIGHT - picture.height + 8 + away * (part < 0.2 ? 10 : 90);
+    this.pen.picture(picture, x, y);
   }
 
   #drawHand(player, calm) {

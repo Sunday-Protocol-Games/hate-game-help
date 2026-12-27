@@ -15,6 +15,8 @@ export function frequencyOf(name) {
 
 /** Everything here is scheduled, in seconds on the audio clock, and not played at once. */
 export class Chip {
+  #recordings = new Map();
+
   constructor(AudioContext) {
     this.audio = new AudioContext();
     this.output = this.#makeOutput();
@@ -60,6 +62,25 @@ export class Chip {
     oscillator.connect(filter).connect(this.#fade(start, length, loudness));
     oscillator.start(start);
     oscillator.stop(start + length + 0.02);
+  }
+
+  /** Something that `make` has worked out, a sample at a time. It's only worked out once. */
+  prepare(name, make) {
+    if (this.#recordings.has(name)) return;
+    const samples = make(this.audio.sampleRate);
+    const buffer = this.audio.createBuffer(1, samples.length, this.audio.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    this.#recordings.set(name, buffer);
+  }
+
+  recording(name, make, start, loudness) {
+    this.prepare(name, make);
+    const source = this.audio.createBufferSource();
+    source.buffer = this.#recordings.get(name);
+    const volume = this.audio.createGain();
+    volume.gain.value = loudness;
+    source.connect(volume).connect(this.output);
+    source.start(start);
   }
 
   noise(start, length, loudness = 0.5, { pitch = 2400, wide = 0.7 } = {}) {

@@ -14,12 +14,22 @@ const same = (a, b) => key(a) === key(b);
 
 /** Whether the point `p` is on the line from `a` to `b`, and not at an end of it. */
 function isBetween(p, a, b) {
-  if (same(p, a) || same(p, b)) return false;
   const [across, down] = [b[0] - a[0], b[1] - a[1]];
   const length = Math.hypot(across, down);
   const beside = ((p[0] - a[0]) * down - (p[1] - a[1]) * across) / length;
   const along = ((p[0] - a[0]) * across + (p[1] - a[1]) * down) / length;
-  return Math.abs(beside) < 1e-4 && along > 0 && along < length;
+  if (!(Math.abs(beside) < 1e-4 && along > 0 && along < length)) return false;
+  return !same(p, a) && !same(p, b);
+}
+
+function boundsOf(corners) {
+  const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
+  return {
+    west: Math.min(...xs),
+    east: Math.max(...xs),
+    north: Math.min(...ys),
+    south: Math.max(...ys),
+  };
 }
 
 const edgesOf = (corners) =>
@@ -36,6 +46,7 @@ export class Plan {
       index,
       look: { ...level.look, ...room.look },
       opensTo: room.ceiling,
+      within: boundsOf(room.corners),
       lines: [],
     }));
     for (const room of this.rooms) if (this.#beginsShut(room)) room.ceiling = room.floor;
@@ -114,6 +125,8 @@ export class Plan {
   /** The room that a point is in, by counting how many of its walls are to the east: odd is inside. */
   roomAt(x, y) {
     return this.rooms.find((room) => {
+      const { west, east, north, south } = room.within;
+      if (x < west || x > east || y < north || y > south) return false; // most of them, and at once
       let odd = false;
       for (const { ax, ay, bx, by } of room.lines) {
         if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
@@ -152,6 +165,7 @@ export class Plan {
 
   /** Moves somebody, who is as wide as twice `radius`, and slides along whatever is in the way. */
   move(body, across, down) {
+    const z = body.footing ?? body.z;
     body.x += across;
     body.y += down;
     for (let again = 0; again < 3; again++) {
@@ -162,8 +176,8 @@ export class Plan {
         const at = Math.max(0, Math.min(1, along));
         const [offX, offY] = [body.x - ax - at * (bx - ax), body.y - ay - at * (by - ay)];
         const far = Math.hypot(offX, offY);
-        const radius = this.#isNextStair(line, body.z) ? FEET : body.radius;
-        if (far >= radius || far < CLOSE || !this.stops(line, body.z)) continue;
+        const radius = this.#isNextStair(line, z) ? FEET : body.radius;
+        if (far >= radius || far < CLOSE || !this.stops(line, z)) continue;
         body.x += (offX / far) * (radius - far);
         body.y += (offY / far) * (radius - far);
         touched = true;

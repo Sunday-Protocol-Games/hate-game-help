@@ -62,8 +62,10 @@
     Mouse .......... look around, and use the tool. The other button is its
                      second use
     Page Up, Down .. look up and down. T and G level your head again
-    Space .......... use the tool
+    Space .......... hop. It clears a fire on the floor, and not a ledge
+    Enter .......... use the tool, if you have no mouse
     F .............. its second use
+    E .............. the rubber stamp. So does pressing the wheel
     1 to 0, Q ...... another tool. So does the wheel
     B .............. ring the bell. Everybody stops to look at the desk
     T .............. turn to the nearest visitor
@@ -99,7 +101,7 @@
        3   Shredder               15  Anybody within arm's reach
        4   Queue rope              -  Pulling small ones in, and you to posts
        5   Pneumatic tube         18  Rooms
-       6   Extinguisher            -  Freezing people. Then use the clipboard
+       6   Extinguisher            -  Freezing people. Then use the stamp
        7   Floor buffer            2  Ten a second, at your feet
        8   Terms and Conditions   60  A whole corridor. Once
        9   The whole Tax Code      -  Everybody on the floor. Once
@@ -108,6 +110,11 @@
     THE CLIPBOARD, HELD UP. Its second use is to hold it in front of you.
     Do that just before something reaches you and it goes back where it came
     from. It works on nails, estimates, hymns and swords.
+
+    THE STAMP. It is in your other hand, so it works with any tool. It takes
+    5, reaches a little over 3 meters, and sends him backward. If somebody
+    frozen is that close, the second button is the stamp as well: hold down
+    the extinguisher, press the second button, sweep up.
 
     THE ROPE. Aim at a small brass post, and you go to the post, even if it
     is up a wall. Every ledge on a floor that has something on it can be got

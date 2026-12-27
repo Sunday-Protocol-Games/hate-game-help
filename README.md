@@ -52,7 +52,7 @@ npm test
 npm run build    # writes dist/, which any web server can serve
 ```
 
-Walk with W A S D, turn and look up and down with the mouse, hold Shift to run, and click. The other mouse button is each tool's second use. M is the map. If you're
+Walk with W A S D, turn and look up and down with the mouse, hold Shift to run, hop with Space, and click. The other mouse button is each tool's second use, and `E` is the rubber stamp. M is the map. If you're
 lost, hold G and W. The rest is under _How to do this_, in the menu. It plays by touch as well.
 
 ## Read it
@@ -67,7 +67,7 @@ and not only what. If you've ever wondered how a computer in 1993 drew a buildin
 | How a list of corners is a map | [`src/world/plan.js`](src/world/plan.js)                                 |
 | How they all find you          | [`src/world/ways.js`](src/world/ways.js)                                 |
 | How a map fills itself in      | [`src/world/chart.js`](src/world/chart.js)                               |
-| How to shred a screen          | [`src/shred/strips.js`](src/shred/strips.js)                             |
+| How to shred a screen          | [`src/shred/window.js`](src/shred/window.js)                             |
 | What makes a fight fair        | [`src/game/rules.js`](src/game/rules.js), which is mostly numbers        |
 | How to play a guitar with math | [`src/sound/`](src/sound/)                                               |
 | How to make pictures with code | [`content/art/`](content/art/)                                           |

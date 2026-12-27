@@ -53,6 +53,7 @@ export class Machine {
   #isRunning = false;
   #lastFrameAt = 0;
   #ticksOwed = 0;
+  #toLearn = null; // the songs of a floor that has only just been opened
   #message = null;
   #remarks = 0;
   #remark = null;
@@ -124,7 +125,7 @@ export class Machine {
     if (floor > 0) keep({ id: level.id, busy: this.options.busy, kit });
     this.game = new Game(level, { busy: this.options.busy, kit, chart });
     this.#showMap(MAP_SIZES[0]);
-    this.#sound.learn(Object.values(level.music));
+    this.#toLearn = Object.values(level.music);
     this.mess = new Mess(this.game.plan);
     this.log = new VisitorLog();
     const { arrived } = level.says ?? {};
@@ -154,6 +155,11 @@ export class Machine {
     this.controls.release();
     this.controls.freeMouse();
     this.#sound.stop();
+    // There's time now for the songs of the floor after this one.
+    const songs = [this.level, levels[this.#next]].flatMap((one) =>
+      Object.values(one?.music ?? {}),
+    );
+    this.#toLearn = [...new Set(songs)];
   }
 
   setSound(on) {
@@ -169,6 +175,12 @@ export class Machine {
   /** A sound for the menu, as long as somebody has pressed something and sound is wanted. */
   blip(name) {
     if (this.#soundWanted && navigator.userActivation?.hasBeenActive) this.#sound.blip(name);
+  }
+
+  /** The same, for something that has to be seen as it's heard. Returns in how many milliseconds it will be. */
+  async cue(name) {
+    if (!this.#soundWanted || !navigator.userActivation?.hasBeenActive) return 0;
+    return this.#sound.cue(name);
   }
 
   /** Everything, for whoever knows the word. It's in the walkthrough. */
@@ -238,8 +250,14 @@ export class Machine {
     requestAnimationFrame((next) => this.#runFrame(next));
     const elapsed = (now - this.#lastFrameAt) / 1000;
     this.#lastFrameAt = now;
-    if (this.#isRunning && this.#hooks.isHeld()) this.#ticksOwed = 0;
-    else if (this.#isRunning) {
+    // Nothing moves behind the shredder, so there's no need to draw it again, and the shredder needs the time.
+    if (this.#hooks.isHeld()) {
+      this.#ticksOwed = 0;
+      return;
+    }
+    if (this.#toLearn) this.#sound.learn(this.#toLearn);
+    this.#toLearn = null;
+    if (this.#isRunning) {
       this.#ticksOwed = Math.min(MOST_TICKS_AT_ONCE, this.#ticksOwed + elapsed * TICKS_PER_SECOND);
       if (this.#ticksOwed < 1) return;
       for (; this.#ticksOwed >= 1 && this.#isRunning; this.#ticksOwed--) this.#tick();
@@ -251,9 +269,12 @@ export class Machine {
     const { game, mess } = this;
     const isSaid = this.#isRunning && this.#message && game.time < this.#message.until;
     const message = isSaid ? this.#message.text : null;
-    this.draw(game, mess, { calm: this.#calm.matches, message, map: this.#map });
+    // To be painted ahead of time, while somebody reads the menu.
+    const coming = this.#isRunning ? null : levels[this.#next];
+    this.draw(game, mess, { calm: this.#calm.matches, message, map: this.#map, coming });
     setText(this.#parts.fire, tools[game.player.tool]);
-    setText(this.#parts.other, others[game.player.tool] ?? 'Nothing');
+    const second = game.tools.frozenInReach ? 'stamp' : game.player.tool;
+    setText(this.#parts.other, others[second] ?? 'Nothing');
   }
 
   #tick() {

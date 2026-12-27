@@ -5,40 +5,37 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { shredder as signs } from '../content/words.js';
 import { eachBlock } from '../src/picture/letters.js';
-import { Strips } from '../src/shred/strips.js';
+import { ARRIVES, Feed, FEEDS, LASTS } from '../src/shred/feed.js';
+import { shredding } from '../src/sound/shredding.js';
 
-const COUNT = 40;
-
-function shredder() {
-  let seed = 11;
-  return new Strips(COUNT, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
-}
-
-test('the strips are the whole picture, once, before any of it is cut', () => {
-  const { all, falling } = shredder();
-  assert.equal(falling.length, 0);
-  for (let column = 0; column < COUNT; column++) {
-    const strips = all.filter((strip) => strip.column === column);
-    assert.equal(strips[0].bottom, 1);
-    assert.equal(strips.at(-1).top, 0);
-    strips.slice(1).forEach(({ bottom }, at) => assert.equal(bottom, strips[at].top));
+test('the shredder is all the way up before it takes the page, and stays until it has all of it', () => {
+  const feed = new Feed();
+  assert.deepEqual([feed.risen, feed.fed], [0, 0]);
+  let before = 0;
+  while (!feed.isGone) {
+    feed.step(1 / 60);
+    assert.ok(feed.fed >= before, 'nothing comes back out');
+    assert.ok(feed.fed - before < 0.03, 'and it never jumps');
+    before = feed.fed;
+    if (feed.isFeeding) assert.equal(feed.risen, 1);
   }
+  assert.equal(feed.fed, 1);
+  assert.ok(LASTS < 1.8);
 });
 
-test('nothing falls until the knives have passed it, and nothing falls up', () => {
-  const strips = shredder();
-  const before = new Map();
-  while (!strips.isGone && strips.time < 5) {
-    strips.step(1 / 60);
-    for (const { column, bottom, top, down } of strips.falling) {
-      if (top === strips.cut) assert.equal(down, 0, 'it is still held');
-      const name = `${column} ${bottom}`;
-      assert.ok(down >= (before.get(name) ?? 0));
-      before.set(name, down);
-    }
-  }
-  assert.equal(before.size, strips.all.length, 'every one of them was seen');
-  assert.ok(strips.time < 1.7, `${strips.time}`);
+test('it is loud for as long as there is paper in it, and then it stops', () => {
+  let seed = 11;
+  const rate = 22050;
+  const sound = shredding(rate, () => (seed = (seed * 16807) % 2147483647) / 2147483647);
+  const loudness = (from, to) => {
+    const part = sound.slice(Math.round(from * rate), Math.round(to * rate));
+    return Math.sqrt(part.reduce((sum, each) => sum + each ** 2, 0) / part.length);
+  };
+  const paper = loudness(ARRIVES + 0.1, ARRIVES + 0.5);
+  assert.ok(paper > 0.1);
+  assert.ok(Math.abs(loudness(ARRIVES + 0.5, ARRIVES + FEEDS) / paper - 1) < 0.25, 'steady');
+  assert.ok(loudness(sound.length / rate - 0.05, sound.length / rate) < paper * 0.15);
+  assert.ok(sound.every((each) => Math.abs(each) <= 1));
 });
 
 test('the shredder can say everything that is written for it', () => {

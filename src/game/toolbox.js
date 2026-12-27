@@ -1,7 +1,7 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import { BLAST, CODE, HOOK, SCROLL, TICK, TOOLS } from './rules.js';
+import { BLAST, CODE, HOOK, SCROLL, STAMP, TICK, TOOLS } from './rules.js';
 
 const TURNED_BACK = 1.6; // times as fast as it came
 const HAND = 0.35; // meters below the eye, which is where everything is thrown from
@@ -17,9 +17,11 @@ export class Toolbox {
   ropes = [];
   scrolls = [];
   volumes = [];
+  prints = []; // what the stamp has said, and where: { x, y, z, number, at }
   line = null; // the rope while it's out: { to, isPulling, until }
   codeAt = null;
   #sent = 0;
+  #stamps = 0;
 
   constructor(game) {
     this.game = game;
@@ -66,6 +68,38 @@ export class Toolbox {
     player.useTool(other.wait);
     game.tell(other.name);
     this[other.name](other, keys);
+  }
+
+  /** Somebody who's frozen, and near enough to stamp. */
+  get frozenInReach() {
+    const { workers } = this.game;
+    if (!workers.some(({ mood }) => mood === 'frozen')) return undefined;
+    return this.game.inFront(STAMP.reach, STAMP.cone).find(({ mood }) => mood === 'frozen');
+  }
+
+  /**
+   * As a kick is in other games: quick, close, always there, and it sends him back where he came from. But
+   * this is an office. Whoever is frozen comes first, because one knock breaks him.
+   */
+  stamp() {
+    const { game, player } = this;
+    if (player.stamped < STAMP.wait) return;
+    player.stamped = 0;
+    game.tell('stamp');
+    const target = this.frozenInReach ?? game.inFront(STAMP.reach, STAMP.cone)[0];
+    if (!target) return;
+    const { x, y, z } = target.chest;
+    const near = 0.3 / Math.max(0.3, Math.hypot(player.x - x, player.y - y)); // in front of him
+    const number = this.#stamps++;
+    this.prints.push({
+      x: x + (player.x - x) * near,
+      y: y + (player.y - y) * near,
+      z,
+      number,
+      at: game.time,
+    });
+    game.tell('stamped', target, { number });
+    target.take(STAMP.harm, STAMP.push, player);
   }
 
   // One for each tool, and one for its second use.
@@ -228,6 +262,8 @@ export class Toolbox {
   // Whatever is still going on.
 
   step() {
+    if (this.prints.length)
+      this.prints = this.prints.filter(({ at }) => this.game.time < at + STAMP.dries);
     this.#moveCanisters();
     this.#pullLine();
     this.#trip();
