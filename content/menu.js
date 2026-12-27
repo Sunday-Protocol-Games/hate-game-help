@@ -76,7 +76,7 @@ export const pages = {
     text: [
       'YOU’VE JUST PLAYED THE FREE EPISODE!!! Would you like TWO MORE? With MARS? With an ARMORY? With SEVERAL KINDS OF ANGEL??? Then have your credit card ready, because...',
       '...they’re free as well. They’re the next thing on the menu. We’ve been asked to fill the whole screen, and there’s a good deal of it left.',
-      'So: there’s a book. It’s called Humans & Tax Evasion, it’s a tabletop roleplaying game in which demons play humans, and this game takes place in one chapter of it. It isn’t on sale yet. Operators are standing by. They’ve been told that they may sit.',
+      'So: there’s a book. It’s called Humans & Tax Evasion, it’s a tabletop roleplaying game in which demons play humans, and this game takes place in one chapter of it. You’ll find it at humansandtaxevasion.com. Operators are standing by. They’ve been told that they may sit.',
     ],
     items: [['next', 'The free one, please', 'Both of the other two. Mars is first.']],
   },

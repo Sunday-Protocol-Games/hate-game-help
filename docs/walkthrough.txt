@@ -6,7 +6,7 @@
 
         COMPLETE WALKTHROUGH, ALL TEN FLOORS, WITH MAPS
 
-        Game version 0.9        Guide version 1.1
+        Game version 1.0.2      Guide version 1.1
         Plays in a browser      Free
 
 ===============================================================================
