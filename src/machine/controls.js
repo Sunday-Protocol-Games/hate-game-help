@@ -26,7 +26,7 @@ const HELD = {
   f: 'other', // the tool's second use
   e: 'stamp',
 };
-const PRESSED = { q: 'next', b: 'bell', l: 'log', m: 'map', o: 'options', escape: 'options' };
+const PRESSED = { q: 'next', b: 'bell', l: 'log', m: 'map', o: 'options' };
 /** They're in the walkthrough, and nowhere else. None can have an O or a Q in it: those do something. */
 export const CHEATS = ['supplies', 'basement', 'feast', 'blueprint'];
 const WHEEL_WAITS = 90; // milliseconds, because one push of a wheel is often reported as several
@@ -67,7 +67,7 @@ export class Controls {
     this.#listenToStick();
     this.#listenToButton(fire, 'fire');
     this.#listenToButton(second, 'next');
-    this.#listenToButton(other, 'other');
+    if (other) this.#listenToButton(other, 'other');
   }
 
   get #mouseTurns() {

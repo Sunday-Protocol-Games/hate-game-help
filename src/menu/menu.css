@@ -1,0 +1,265 @@
+/* Copyright 2027 Sunday Protocol Games */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * What stands in front of the picture. It's in a shadow root (see src/machine/), so nothing here can change the
+ * page that the game is on, and nothing of the page's can change this.
+ */
+
+:host {
+  all: initial;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+  color: #f6e9e2;
+  font:
+    20px/1.3 'Front Desk',
+    monospace;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:focus-visible {
+  outline: 3px solid #ffd0a8;
+  outline-offset: 3px;
+}
+
+/* What was on the screen a moment ago: see src/shred/. */
+
+#shred {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * The menu fills the view, over the picture. `--unit` is what everything in it is measured in, and
+ * follows the size of the view, as letters on a screen did.
+ */
+
+#menu {
+  pointer-events: auto;
+  --unit: clamp(0.5rem, min(1.55cqw, 2.3cqh), 1.5rem);
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(var(--unit) * 1.2) calc(var(--unit) * 1.5);
+  background: radial-gradient(ellipse at 50% 45%, #0a0610b8, #0a0610ee);
+  text-align: center;
+}
+
+#menu[hidden] {
+  display: none;
+}
+
+#menu > :first-child {
+  margin-top: auto;
+}
+
+#menu > :last-child {
+  margin-bottom: auto;
+}
+
+#menu canvas {
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#menu h2 {
+  position: relative;
+  flex: none;
+  margin: 0;
+  line-height: 1;
+}
+
+#menu h2 canvas {
+  height: calc(var(--unit) * 3.6);
+  margin: 0 calc(var(--unit) * 0.5);
+}
+
+#menu .logo {
+  display: block;
+  height: auto;
+  margin: auto;
+  width: min(calc(var(--unit) * 32), 100%, 62cqh);
+  image-rendering: pixelated;
+}
+
+#menu p {
+  flex: none;
+  max-width: 60rem;
+  margin: calc(var(--unit) * 0.5) 0 0;
+  color: #f0d9b0;
+  font-size: max(1rem, var(--unit) * 1.2);
+  text-shadow: 0 0.1em 0 #000;
+}
+
+#menu ul {
+  flex: none;
+  margin: calc(var(--unit) * 0.8) 0 0;
+  padding: 0 0 0 calc(var(--unit) * 5);
+  list-style: none;
+}
+
+#menu .item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--unit) * 2);
+  width: 100%;
+  min-height: max(1.9rem, var(--unit) * 3.1);
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+#menu .item canvas,
+#menu dl canvas {
+  height: calc(var(--unit) * 2.5);
+  margin-right: calc(var(--unit) * 0.55);
+}
+
+#menu .item .name,
+#menu .item .value {
+  position: relative;
+  filter: brightness(0.82);
+}
+
+#menu .item:focus .name,
+#menu .item:focus .value {
+  filter: brightness(1.3);
+}
+
+/* Nine switches, and the way back: closer together, and still big enough for a thumb. */
+#menu ul:has(> :nth-child(9)) {
+  margin-top: calc(var(--unit) * 0.3);
+}
+
+#menu ul:has(> :nth-child(9)) .item {
+  min-height: max(1.55rem, var(--unit) * 2.65);
+}
+
+/* The hand is what shows where you are. Where colors are taken away, so is it, and a line is drawn. */
+#menu .item:focus {
+  outline: 2px solid transparent;
+}
+
+#menu .item .hand {
+  position: absolute;
+  right: 100%;
+  height: calc(var(--unit) * 2.5);
+  margin-right: calc(var(--unit) * 0.8);
+  animation: point 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes point {
+  to {
+    translate: calc(var(--unit) * 0.5) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #menu .item .hand {
+    animation: none;
+  }
+}
+
+@container (max-width: 30em) {
+  #menu .item {
+    gap: 0.4rem;
+  }
+
+  #menu ul {
+    padding-left: 2.3rem;
+  }
+}
+
+#menu .hint {
+  min-height: 2.9em;
+}
+
+/* This one isn't ours. */
+
+#menu .sticker {
+  margin: calc(var(--unit) * 0.6) 0;
+  padding: calc(var(--unit) * 0.3) calc(var(--unit) * 0.8);
+  rotate: -1.6deg;
+  border: 2px solid #fffdf2;
+  border-radius: calc(var(--unit) * 0.5);
+  background: linear-gradient(100deg, #ffe27a, #fff6cf 45%, #ffd23c);
+  color: #4a2f00;
+  box-shadow: 0 3px 8px #000a;
+}
+
+#menu .item .value {
+  flex: none;
+}
+
+#menu .sticker .name,
+#menu .sticker .value {
+  filter: none;
+}
+
+#menu .sticker small {
+  display: block;
+  font-size: max(0.9rem, var(--unit) * 0.95);
+}
+
+#menu dl {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: calc(var(--unit) * 0.35) calc(var(--unit) * 2);
+  align-items: center;
+  margin: calc(var(--unit) * 0.8) 0 0;
+  text-align: left;
+}
+
+#menu dt,
+#menu dd {
+  position: relative;
+  margin: 0;
+}
+
+#menu .tally dd {
+  text-align: right;
+}
+
+#menu .keys {
+  color: #f6e9e2;
+  font-size: max(1rem, var(--unit) * 1.2);
+  text-shadow: 0 0.1em 0 #000;
+}
+
+#menu .keys dt {
+  color: #ffcf7a;
+}

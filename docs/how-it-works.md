@@ -141,6 +141,15 @@ sounds like rain. Paper snaps, so it's hundreds of small snaps in each second, a
 
 If your computer is set to show less motion, nothing is shredded, and the next thing is just there.
 
+## 11. One game, two homes
+
+The game runs on its own page, and it can also run on a console with other games, which gives it a canvas and a few buttons. Both use
+the same [`src/machine/index.js`](../src/machine/index.js): switch it on, ask it to wait, and take it away. A game that is taken away has
+to leave nothing behind, so every listener is given the same `AbortSignal`, and one `abort()` ends them all.
+
+The menu is made of real buttons, so a screen reader can use it, but then a strange page's styles could reach them too. It lives in a
+_shadow root_, which is a small page inside the page: styles don't get in, and don't get out.
+
 ## Make your own floor
 
 1. Copy [`content/levels/feast.js`](../content/levels/feast.js), which is the smallest.

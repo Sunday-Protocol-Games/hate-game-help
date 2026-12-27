@@ -93,7 +93,7 @@ and not only what. If you've ever wondered how a computer in 1993 drew a buildin
 | `src/log/`     | The visitor log: the game in words, for playing without the picture            |
 | `src/shred/`   | What happens to the screen between one thing and the next                      |
 | `src/picture/` | Draws it all, 480 squares by 270, with real lamps                              |
-| `src/machine/` | The keys, the mouse, the stick, and the loop                                   |
+| `src/machine/` | The keys, the mouse, the stick, the loop, and the way to switch it all on      |
 | `src/menu/`    | The menu, which is made of buttons, and its letters                            |
 | `src/sound/`   | A sound card for the effects, and a metal band that records itself on the spot |
 | `content/`     | The floors, the writing, the figures and the music                             |

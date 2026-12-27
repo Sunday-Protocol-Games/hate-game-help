@@ -105,6 +105,7 @@ export const startOver = 'Start the day over';
 export const sticker = 'We noticed yours was missing!! You’re welcome. — Heaven';
 
 /** With whatever is under the thumb or the fingers. */
+/** `glass` is for a console, whose buttons are only outlines. The third of each is a button that it may not have. */
 export const how = {
   keys: [
     ['W A S D', 'Walk. The arrows walk and turn'],
@@ -129,6 +130,14 @@ export const how = {
     ['Yellow button', 'Another tool'],
     ['Map', 'As far as you’ve seen. Again for all of it'],
     ['Menu', 'This menu'],
+  ],
+  glass: [
+    ['Stick', 'Walk and turn. Push it to the edge to run'],
+    ['Your tool', 'The button with its name on it uses it'],
+    ['Next tool', 'Another tool'],
+    ['The third', 'Its second use. If he’s frozen, it shatters him', 'other'],
+    ['Map', 'As far as you’ve seen. Again for all of it', 'map'],
+    ['Options', 'This menu', 'options'],
   ],
 };
 

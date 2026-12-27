@@ -113,7 +113,7 @@ export class Sound {
     if (!this.#makeChip()) return 0;
     const { audio } = this.#chip;
     const tooLate = new Promise((resolve) => setTimeout(resolve, WAKES_WITHIN));
-    await Promise.race([audio.resume(), tooLate]);
+    await Promise.race([audio.resume().catch(() => {}), tooLate]);
     if (audio.state !== 'running') return 0; // better silent than late
     effects[name](this.#chip, this.#chip.now + SOON);
     return Math.min(MOST_LATENCY, SOON + (audio.outputLatency || 0)) * 1000;

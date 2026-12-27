@@ -1,389 +1,264 @@
 // Copyright 2027 Sunday Protocol Games
 // SPDX-License-Identifier: Apache-2.0
 
-import levels from '../../content/levels/index.js';
-import {
-  appalled,
-  bloodied,
-  log as logged,
-  notices,
-  others,
-  served,
-  tools,
-} from '../../content/words.js';
-import { Game } from '../game/game.js';
-import { CODE, SUPPLIES, TICK, TICKS_PER_SECOND, TOOL_NAMES } from '../game/rules.js';
-import { VisitorLog } from '../log/index.js';
-import { Mess } from '../mess/index.js';
-import { createPicture } from '../picture/index.js';
-import { onGlass } from '../picture/letters.js';
-import { MAP_SIZES } from '../picture/map.js';
-import { Sound } from '../sound/index.js';
-import { Controls } from './controls.js';
+import { Menu } from '../menu/index.js';
+import { Shredder } from '../shred/index.js';
+import { Runner } from './runner.js';
 
-const MOST_TICKS_AT_ONCE = 5;
-const MESSAGE_FOR = 3.6; // seconds
-const REMARK_AFTER = 1.3;
-const SAVED_AS = 'help: the desk';
-const ENDS_AFTER = 3.5; // so that whoever has just sat down can be looked at
+const MENU_STYLE = new URL('../menu/menu.css', import.meta.url).href;
+const LETTERS = new URL('../../content/fonts/desk.woff2', import.meta.url).href;
+const SAME_PRESS = 300; // milliseconds. The Escape that gave the mouse back isn't also for the menu
 
 /**
- * Runs the game. `parts` are the elements that it needs: `screen`, `stick`, `knob`, `fire`, `second`,
- * and `log`, which a screen reader reads out. `onEnd` is told when it's over, `onPause` when somebody
- * asks for the options, and `onMap` when the map is opened or put away. `onMove` is given whatever takes
- * him to another floor, to do when it likes, and nothing moves while `isHeld` says so.
+ * The whole game, for whoever has a canvas to put it on: its own page (src/page.js), or a console with other games
+ * on it, which switches this on and off, and asks it to wait. Everything it adds goes away again with `stop`.
+ *
+ * `screen` is the canvas, and the element around it is what the menu fills. `stick`, `knob`, `fire` and `second`
+ * are for thumbs, and so are `other`, `map` and `options`, which can be left out. A screen reader reads `status`.
+ * `face` is what has the keyboard's attention during play. `onMenu` and `onMap` are told what is open, and `onLog`
+ * whether the visitor log should be seen. Without `onLog`, the menu doesn't offer it.
  */
 export class Machine {
-  options = {
-    interference: false,
-    bloody: false,
-    helpful: false,
-    harmless: false,
-    busy: 'quiet',
-    runs: false,
-    tilts: true,
-  };
-  game = null;
   #parts;
-  #hooks;
-  floor = 0;
-  #kit; // what he had when he got out of the elevator, for whoever has to do a floor again
-  #sound = new Sound();
-  #soundWanted = true;
-  #isRunning = false;
-  #lastFrameAt = 0;
-  #ticksOwed = 0;
-  #toLearn = null; // the songs of a floor that has only just been opened
-  #message = null;
-  #remarks = 0;
-  #remark = null;
-  #overAt = null;
-  #map = MAP_SIZES[0];
-  #hasSeenMap = false; // the joke is only funny once
-  #calm = matchMedia('(prefers-reduced-motion: reduce)');
+  #runner;
+  #menu;
+  #shredder;
+  #layer = document.createElement('div');
+  #ready;
+  #letters = new FontFace('Front Desk', `url("${LETTERS}")`);
+  #ending = new AbortController();
+  #isOn = false;
+  #isHeld = false;
+  #goesOn = false; // whether he was at the desk when somebody asked for a pause
+  #hasSound;
+  #wantsSound = true; // what the game's own menu says
+  #mouseLostAt = -Infinity;
 
-  constructor(parts, hooks) {
-    this.#parts = parts;
-    this.#hooks = hooks;
-    this.draw = createPicture(parts.screen);
-    this.controls = new Controls(parts, {
-      onPress: (control) => this.#press(control),
-      isOn: () => this.#isRunning,
-      onCheat: (word) => this.#cheat(word),
-      onMouseFreed: () => this.#isRunning && hooks.onPause(),
-      signal: new AbortController().signal,
-    });
-    this.reset();
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.#isRunning) hooks.onPause();
-    });
-    requestAnimationFrame((now) => this.#runFrame(now));
-  }
+  constructor({ sound = true, face, onMenu, onMap, onLog, ...parts }) {
+    this.#parts = { ...parts, face: face ?? parts.screen, onMenu, onLog };
+    this.#hasSound = sound;
+    const { screen } = parts;
+    screen.style.imageRendering = 'pixelated';
+    parts.second.textContent = 'Next tool';
 
-  /** A new morning. */
-  reset(id = levels[0].id) {
-    this.#open(find(id));
-  }
-
-  get level() {
-    return levels[this.floor];
-  }
-
-  /** Where this floor goes next, or -1 from the last one. A way out can lead to somewhere of its own. */
-  get #next() {
-    const to = this.game.exit?.to ?? this.level.next;
-    return to ? find(to) : -1;
-  }
-
-  /** The next floor, with everything that he's carrying. */
-  goDown() {
-    if (this.#next >= 0) this.#open(this.#next, this.game.packUp());
-  }
-
-  /** What was going on when somebody last closed the page: `{ floor, busy }`, or null. */
-  get saved() {
-    const kept = read();
-    return kept && find(kept.id) > 0 ? { name: levels[find(kept.id)].name, busy: kept.busy } : null;
-  }
-
-  carryOn() {
-    const { id, busy, kit } = read();
-    this.setOptions({ busy });
-    this.#open(find(id), kit);
-  }
-
-  /** The same floor again, as he was when he came to it. */
-  tryAgain() {
-    this.#open(this.floor, this.#kit, this.game.chart);
-  }
-
-  #open(floor, kit, chart) {
-    const level = levels[floor];
-    this.floor = floor;
-    this.#kit = kit;
-    // The first floor has nothing to remember, and whoever looks in mustn't lose what he had.
-    if (floor > 0) keep({ id: level.id, busy: this.options.busy, kit });
-    this.game = new Game(level, { busy: this.options.busy, kit, chart });
-    this.#showMap(MAP_SIZES[0]);
-    this.#toLearn = Object.values(level.music);
-    this.mess = new Mess(this.game.plan);
-    this.log = new VisitorLog();
-    const { arrived } = level.says ?? {};
-    this.#message = { text: onGlass(arrived) ?? notices.quiet, until: MESSAGE_FOR * 1.5 };
-    if (arrived) this.log.lines = [arrived];
-    this.#overAt = null;
-    this.#remark = null;
-    this.setOptions({});
-    this.#writeLog();
-  }
-
-  /** Any of them can be changed at any time, and none starts the game again. */
-  setOptions(changed) {
-    Object.assign(this.options, changed);
-    const { interference, bloody, helpful, harmless, busy } = this.options;
-    Object.assign(this.mess, { interference, bloody });
-    Object.assign(this.game, { helpful, harmless, busy });
-  }
-
-  run() {
-    this.#isRunning = true;
-    if (this.#soundWanted) this.#sound.start();
-  }
-
-  pause() {
-    this.#isRunning = false;
-    this.controls.release();
-    this.controls.freeMouse();
-    this.#sound.stop();
-    // There's time now for the songs of the floor after this one.
-    const songs = [this.level, levels[this.#next]].flatMap((one) =>
-      Object.values(one?.music ?? {}),
+    const element = this.#addLayer();
+    const root = this.#layer.shadowRoot;
+    this.#shredder = new Shredder(this.#layer, root, () => [
+      screen,
+      ...root.querySelectorAll('#menu, #menu *'),
+    ]);
+    this.#runner = new Runner(
+      { ...parts, log: parts.status },
+      {
+        onPause: () => this.#openMenu(),
+        onEnd: (...result) => this.#shredTo(() => this.#showEnd(...result)),
+        onMove: (change) => this.#shredTo(change),
+        onMap: (isOpen) => onMap?.(isOpen),
+        isHeld: () => this.#isHeld || this.#shredder.isRunning,
+        signal: this.#ending.signal,
+      },
     );
-    this.#toLearn = [...new Set(songs)];
+    this.#runner.setSound(sound);
+    this.#menu = new Menu(element, this.#hooksOfMenu(), {
+      hasLog: Boolean(onLog),
+      buttons: face ? null : { other: parts.other, map: parts.map, options: parts.options },
+    });
+    this.#listen();
+  }
+
+  /** On is the menu, once its letters are here. Off is only silence: `stop` is what takes it all away. */
+  async power(on) {
+    if (!on) {
+      this.#isOn = false;
+      this.#runner.pause();
+      return;
+    }
+    await this.#ready;
+    if (this.#ending.signal.aborted) return;
+    this.#isOn = true;
+    this.#menu.open();
+    this.#parts.onMenu?.(true);
+  }
+
+  /** Holds everything where it is, for somebody else's menu. It never opens or closes the game's own. */
+  pause(on) {
+    if (on === this.#isHeld) return;
+    this.#isHeld = on;
+    if (on) {
+      this.#goesOn = this.#isOn && !this.#menu.isOpen;
+      this.#shredder.stop();
+      this.#runner.pause();
+    } else if (this.#goesOn && this.#isOn) this.#runner.run();
   }
 
   setSound(on) {
-    this.#soundWanted = on;
-    if (!on) this.#sound.stop();
-    else if (this.#isRunning) this.#sound.start();
+    this.#hasSound = on;
+    this.#runner.setSound(on && this.#wantsSound);
   }
 
-  setMusic(on) {
-    this.#sound.hasMusic = on;
-  }
-
-  /** A sound for the menu, as long as somebody has pressed something and sound is wanted. */
-  blip(name) {
-    if (this.#soundWanted && navigator.userActivation?.hasBeenActive) this.#sound.blip(name);
-  }
-
-  /** The same, for something that has to be seen as it's heard. Returns in how many milliseconds it will be. */
-  async cue(name) {
-    if (!this.#soundWanted || !navigator.userActivation?.hasBeenActive) return 0;
-    return this.#sound.cue(name);
-  }
-
-  /** Everything, for whoever knows the word. It's in the walkthrough. */
-  #openTheCloset() {
-    const { player } = this.game;
-    for (const tool of TOOL_NAMES) player.tools.add(tool);
-    for (const [name, { most }] of Object.entries(SUPPLIES)) player.supplies[name] = most;
-    this.#react({ name: 'supplies' });
-    this.log.write(logged.supplies);
-    this.#writeLog();
-  }
-
-  #cheat(word) {
-    const { game } = this;
-    if (word === 'supplies') return this.#openTheCloset();
-    if (word === 'blueprint') {
-      game.chart.showAll(game.places);
-      this.#say(notices.blueprint);
-      if (this.#map === 'off') this.#showMap('all');
-      return;
-    }
-    const to = word === 'feast' ? 'feast' : this.level.next;
-    if (!to) return;
-    this.#hooks.onMove(() => {
-      this.#open(find(to), game.packUp());
-      this.#say(notices.skipped);
-    });
-  }
-
-  /** Off, close up, the whole floor, and off again. */
-  turnMap() {
-    if (!this.#isRunning) return;
-    const next = MAP_SIZES[(MAP_SIZES.indexOf(this.#map) + 1) % MAP_SIZES.length];
-    this.#showMap(next);
-    if (next !== 'near') return;
-    if (!this.#hasSeenMap) this.#say(notices.map);
-    this.#hasSeenMap = true;
-    this.log.write(logged.map);
-    this.#writeLog();
-  }
-
-  #showMap(size) {
-    this.#map = size;
-    this.#hooks.onMap(size !== 'off');
-  }
-
-  #press(control) {
-    if (control === 'log') {
-      this.log.write(this.log.describe(this.game));
-      this.#writeLog();
-      return false;
-    }
-    if (control === 'map') {
-      this.turnMap();
-      return false;
-    }
-    if (control !== 'options') return true;
-    this.#hooks.onPause();
-    return false;
-  }
+  /** There's no old glass in front of this one, so there's nothing to take away. */
+  setGlass() {}
 
   /**
-   * Screens refresh at different speeds, and the game must not. Each frame adds up the time that has
-   * passed, and runs as many ticks as fit in it: usually one, and none or two now and then.
+   * What Escape is for: it opens the menu, goes back a page, or goes back to the desk. False if there was
+   * nowhere to go, and then the press is free for whoever is asking.
    */
-  #runFrame(now) {
-    requestAnimationFrame((next) => this.#runFrame(next));
-    const elapsed = (now - this.#lastFrameAt) / 1000;
-    this.#lastFrameAt = now;
-    // Nothing moves behind the shredder, so there's no need to draw it again, and the shredder needs the time.
-    if (this.#hooks.isHeld()) {
-      this.#ticksOwed = 0;
-      return;
-    }
-    if (this.#toLearn) this.#sound.learn(this.#toLearn);
-    this.#toLearn = null;
-    if (this.#isRunning) {
-      this.#ticksOwed = Math.min(MOST_TICKS_AT_ONCE, this.#ticksOwed + elapsed * TICKS_PER_SECOND);
-      if (this.#ticksOwed < 1) return;
-      for (; this.#ticksOwed >= 1 && this.#isRunning; this.#ticksOwed--) this.#tick();
-    }
-    this.show();
+  menu() {
+    if (!this.#isOn || this.#isHeld) return false;
+    if (performance.now() - this.#mouseLostAt < SAME_PRESS) return true;
+    if (this.#shredder.isRunning) return true;
+    if (this.#menu.isOpen) return this.#menu.goUp();
+    this.#openMenu();
+    return true;
   }
 
-  show() {
-    const { game, mess } = this;
-    const isSaid = this.#isRunning && this.#message && game.time < this.#message.until;
-    const message = isSaid ? this.#message.text : null;
-    // To be painted ahead of time, while somebody reads the menu.
-    const coming = this.#isRunning ? null : levels[this.#next];
-    this.draw(game, mess, { calm: this.#calm.matches, message, map: this.#map, coming });
-    setText(this.#parts.fire, tools[game.player.tool]);
-    const second = game.tools.frozenInReach ? 'stamp' : game.player.tool;
-    setText(this.#parts.other, others[second] ?? 'Nothing');
+  turnMap() {
+    this.#runner.turnMap();
+    this.#parts.face.focus({ preventScroll: true });
   }
 
-  #tick() {
-    const { game, mess, log } = this;
-    const keys = this.controls.read();
-    // Shift does whichever of the two isn't usual.
-    if (this.options.runs) keys.run = !keys.run;
-    if (!this.options.tilts) {
-      game.player.tilt = 0;
-      Object.assign(keys, { tilt: 0, up: 0 });
-    }
-    game.step(keys);
-    const events = game.takeEvents();
-    mess.calm = this.#calm.matches;
-    mess.hear(events, game.time);
-    mess.step(TICK, game.time, game.player);
-    for (const event of events) this.#react(event);
-    if (this.#remark && game.time > this.#remark.at) {
-      this.#say(this.#remark.text);
-      this.#remark = null;
-    }
-    const lines = log.lines;
-    log.hear(events, game);
-    if (log.lines !== lines) this.#writeLog();
-    this.#sound.play(tuneFor(game));
-    if (!game.isOver) return;
-    this.#overAt ??= game.time + (game.isOnBreak ? 1.2 : ENDS_AFTER);
-    if (game.time > this.#overAt) this.#hooks.onEnd(game, mess);
+  stop() {
+    if (this.#ending.signal.aborted) return;
+    this.#isOn = false;
+    this.#ending.abort();
+    this.#shredder.stop();
+    this.#runner.stop();
+    this.#layer.remove();
+    document.fonts.delete(this.#letters);
+    this.#parts.screen.style.imageRendering = '';
   }
 
-  #react({ name, harm, about, says }) {
-    const { mess, game } = this;
-    this.#sound.effect(name === 'hit' && harm > 1 ? 'whack' : name);
-    if (name === 'bothered') navigator.vibrate?.(40);
-    if (says) this.#say(onGlass(says));
-    else if (notices[name] && name !== 'blind') this.#say(notices[name]);
-    if (name !== 'served') return;
-    if (about.isBoss) {
-      const { bossDown, bossDone } = this.level.says ?? {};
-      const isDone = about.timesDown >= game.bossTimes;
-      if (isDone) this.#say(onGlass(bossDone) ?? notices.daleDone);
-      else this.#say(onGlass(bossDown) ?? notices.daleDown);
-    } else if (!says) this.#say(served[(game.served - 1) % served.length]);
-    if (mess.interference) {
-      this.#sound.effect('choir');
-      this.#sound.effect('clatter');
-    }
-    if (mess.bloody) this.#sound.effect('splash');
-    if (!mess.interference && !mess.bloody) return;
-    const isRed = mess.bloody && (!mess.interference || this.#remarks % 2);
-    const remarks = isRed ? bloodied : appalled;
-    this.#remark = {
-      text: `YOU: ${remarks[Math.floor(this.#remarks / 2) % remarks.length]}`,
-      at: game.time + REMARK_AFTER,
+  /** In a shadow root the page's styles can't reach the menu, and the menu's can't reach the page. */
+  #addLayer() {
+    const root = this.#layer.attachShadow({ mode: 'open' });
+    const style = Object.assign(document.createElement('link'), {
+      rel: 'stylesheet',
+      href: MENU_STYLE,
+    });
+    const element = document.createElement('section');
+    element.id = 'menu';
+    element.hidden = true;
+    element.setAttribute('aria-labelledby', 'menu-title');
+    const isStyled = new Promise((resolve, reject) => {
+      style.onload = resolve;
+      style.onerror = () => reject(new Error('The menu has lost its styles'));
+    });
+    document.fonts.add(this.#letters);
+    // Without its letters it can still be read.
+    this.#ready = Promise.all([isStyled, this.#letters.load().catch(() => {})]);
+    this.#ready.catch(() => {}); // `power` is who tells
+    root.append(style, element);
+    this.#parts.screen.after(this.#layer);
+    return element;
+  }
+
+  #hooksOfMenu() {
+    const start = (change) => (byMouse) =>
+      this.#shredTo(() => {
+        change();
+        this.#play(byMouse);
+      });
+    const runner = this.#runner;
+    return {
+      begin: (busy, byMouse, episode) =>
+        start(() => {
+          runner.setOptions({ busy });
+          runner.reset(episode);
+        })(byMouse),
+      carry: start(() => runner.carryOn()),
+      next: start(() => runner.goDown()),
+      again: start(() => runner.tryAgain()),
+      back: (byMouse) => this.#play(byMouse),
+      saved: () => runner.saved,
+      change: (name, isOn) => this.#change(name, isOn),
+      blip: (name) => runner.blip(name),
     };
-    this.#remarks++;
   }
 
-  #say(text) {
-    this.#message = { text, until: this.game.time + MESSAGE_FOR };
+  #change(name, isOn) {
+    if (name === 'sound') {
+      this.#wantsSound = isOn;
+      this.#runner.setSound(isOn && this.#hasSound);
+    } else if (name === 'music') this.#runner.setMusic(isOn);
+    else if (name === 'log') this.#parts.onLog(isOn);
+    else this.#runner.setOptions({ [name]: isOn });
+    this.#runner.show();
   }
 
-  #writeLog() {
-    const { log } = this.#parts;
-    log.replaceChildren(
-      ...this.log.lines.map((line) => {
-        const item = document.createElement('li');
-        item.textContent = line;
-        return item;
-      }),
+  /** From one thing to another. Going back to the desk, or to a page of the menu, only takes a moment. */
+  #shredTo(change) {
+    const changeAndPaint = () => {
+      change();
+      this.#runner.show();
+    };
+    this.#shredder.over(changeAndPaint, () => this.#runner.cue('shred'));
+  }
+
+  #play(byMouse) {
+    const { face, screen, onMenu } = this.#parts;
+    this.#menu.isGoing = true;
+    this.#menu.close();
+    onMenu?.(false);
+    this.#runner.run();
+    if (face !== screen)
+      face.setAttribute(
+        'aria-label',
+        `${this.#runner.level.name}. Press L for what is around you.`,
+      );
+    face.focus({ preventScroll: true });
+    if (byMouse && matchMedia('(pointer: fine)').matches) this.#runner.controls.takeMouse();
+  }
+
+  #openMenu() {
+    this.#shredder.stop();
+    this.#runner.pause();
+    if (!this.#menu.isOpen) this.#menu.open();
+    this.#parts.onMenu?.(true);
+  }
+
+  #showEnd({ isOnBreak, served, crewSize, coffees, complaints, time, player }, mess) {
+    this.#runner.pause();
+    const minutes = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
+    const rows = [
+      ['Served', `${served}/${crewSize}`],
+      ['Bothered', complaints],
+      ['Coffee', coffees],
+      ['Time', minutes],
+    ];
+    if (player.forms) rows.push(['Blank forms', player.forms]);
+    if (mess.interference || mess.bloody) rows.push(['Mess', `${mess.percent}%`]);
+    this.#menu.showEnd({ ending: isOnBreak ? 'onBreak' : this.#runner.level.id, rows });
+    this.#parts.onMenu?.(true);
+  }
+
+  #listen() {
+    const { signal } = this.#ending;
+    const { face, map, options, screen } = this.#parts;
+    map?.addEventListener('click', () => this.turnMap(), { signal });
+    options?.addEventListener('click', () => !this.#menu.isOpen && this.menu(), { signal });
+    // Whoever gives the keyboard back to the picture means the game, and that may be showing its menu.
+    for (const element of new Set([face, screen]))
+      element.addEventListener('focus', () => this.#menu.isOpen && this.#menu.focus(), { signal });
+    document.addEventListener(
+      'pointerlockchange',
+      () => {
+        if (!document.pointerLockElement) this.#mouseLostAt = performance.now();
+      },
+      { signal },
     );
-    log.scrollTop = log.scrollHeight;
+    addEventListener('keydown', (event) => this.#hear(event), { capture: true, signal });
   }
-}
 
-function tuneFor({ stage, isOver, level, tools: { codeAt }, time, isBossHere }) {
-  if (stage === 'quiet' || isOver) return 'lobby';
-  // Nobody plays while the Tax Code is coming down. Then they start again from the top.
-  if (
-    codeAt !== null &&
-    time - codeAt < CODE.waits + CODE.volumes * CODE.every + CODE.indexWaits + 1
-  )
-    return null;
-  return (isBossHere && level.music.dale) || level.music.crew;
-}
-
-const find = (id) => levels.findIndex((level) => level.id === id);
-
-/**
- * The floor that somebody is on, and what he came to it with. It stays in this browser, and it's sent
- * nowhere. A browser may refuse, and then there's only nothing to go back to.
- */
-function keep(state) {
-  try {
-    localStorage.setItem(SAVED_AS, JSON.stringify(state));
-  } catch {
-    // Private windows, mostly.
+  /** The menu hears its own keys. This is for those that it shouldn't have, and those that missed it. */
+  #hear(event) {
+    if (!this.#isOn || this.#isHeld || !this.#menu.isOpen) return;
+    const isChoice = event.key === ' ' || event.key === 'Enter';
+    // Whoever was still using a tool when the floor ended would choose the first thing on the page.
+    const isLeftOver = isChoice && (this.#shredder.isRunning || event.repeat);
+    const isElsewhere =
+      !event.composedPath().includes(this.#layer) && !event.target.closest?.('button, a, input');
+    if (!isLeftOver && !(isElsewhere && this.#menu.hear(event))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
-}
-
-function read() {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED_AS));
-  } catch {
-    return null;
-  }
-}
-
-/** Writing the same text again would make some screen readers say it again. */
-function setText(element, text) {
-  if (element.textContent !== text) element.textContent = text;
 }

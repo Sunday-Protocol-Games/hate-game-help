@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 
 /**
- * A picture of what's in `view` now: the game, and the menu if it's open. A page can't take a photograph of
+ * A picture of `elements`, as they are now, in the place that `view` takes up: the game, and the menu if it's open. A page can't take a photograph of
  * itself, so this draws it again, from where the browser says that everything is. It knows about canvases,
  * pictures, plain backgrounds and words, and nothing else here can be seen.
  */
-export function photograph(view, scale) {
+export function photograph(view, elements, scale) {
   const frame = view.getBoundingClientRect();
   const photo = document.createElement('canvas');
   photo.width = Math.max(1, Math.round(frame.width * scale));
@@ -18,7 +18,7 @@ export function photograph(view, scale) {
   pen.fillStyle = '#0a0610';
   pen.fillRect(frame.x, frame.y, frame.width, frame.height);
 
-  for (const element of view.querySelectorAll('*')) {
+  for (const element of elements) {
     const box = element.getBoundingClientRect();
     if (box.width < 2 || box.height < 2) continue; // hidden, or only there for a screen reader
     if (element.matches('canvas, img')) pen.drawImage(element, box.x, box.y, box.width, box.height);
@@ -28,7 +28,7 @@ export function photograph(view, scale) {
   return photo;
 }
 
-/** What style.css has behind the menu. */
+/** What menu.css has behind the menu. */
 function darken(pen, { x, y, width, height }) {
   pen.save();
   pen.translate(x + width * 0.5, y + height * 0.45);

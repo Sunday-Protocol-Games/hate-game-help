@@ -33,21 +33,32 @@ export class Menu {
   #element;
   #hooks;
   #page = null;
+  #current = null; // the item that the hand points at
+  #left;
+  #buttons;
   #hand = drawing(44, 24, pointer, 1);
   #settings = { sound: true, music: true, tilts: true };
   #refused = 0;
   #under = 'main'; // where a page goes back to
   isGoing = false; // whether there's a morning to go back to
 
-  constructor(element, hooks) {
+  /** `buttons` are those that a thumb has, if the page isn't the game's own. */
+  constructor(element, hooks, { hasLog, buttons }) {
     this.#element = element;
     this.#hooks = hooks;
+    this.#left = hasLog ? [] : ['log'];
+    this.#buttons = buttons;
     this.#hand.className = 'hand';
-    element.addEventListener('keydown', (event) => this.#hear(event));
+    element.addEventListener('keydown', (event) => {
+      if (!this.#walk(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    });
     // A mouse only has to pass over an item, as the arrows do.
     element.addEventListener('pointermove', ({ target, pointerType }) => {
       const item = target.closest('.item');
-      if (item && pointerType === 'mouse' && item !== document.activeElement) item.focus();
+      if (item && pointerType === 'mouse' && item !== element.getRootNode().activeElement)
+        item.focus();
     });
     element.addEventListener('focusin', ({ target }) => this.#pointAt(target));
   }
@@ -58,6 +69,10 @@ export class Menu {
 
   close() {
     this.#element.hidden = true;
+  }
+
+  focus() {
+    this.#current?.focus({ preventScroll: true });
   }
 
   /** `result` is only for the page at the end: see `showEnd`. */
@@ -105,6 +120,7 @@ export class Menu {
     const first = page === 'end' ? (this.#lastResult.ending[2] ?? []) : [];
     const wanted = [...first, ...(pages[page].items ?? [])].filter(
       ([does]) =>
+        !this.#left.includes(does) &&
         (does !== 'back' || this.isGoing) &&
         (does !== 'carry' || (!this.isGoing && this.#hooks.saved())),
     );
@@ -114,7 +130,7 @@ export class Menu {
     this.#hint = make('p', { className: 'hint', id: 'menu-hint' });
     this.#hint.setAttribute('role', 'status');
     const before =
-      { how: () => [listOfKeys()], end: () => tally(this.#lastResult) }[page]?.() ??
+      { how: () => [listOfKeys(this.#buttons)], end: () => tally(this.#lastResult) }[page]?.() ??
       (pages[page].text ?? []).map((textContent) => make('p', { className: 'full', textContent }));
     return [...before, list, this.#hint];
   }
@@ -157,6 +173,7 @@ export class Menu {
 
   #pointAt(item) {
     if (!item.classList.contains('item')) return;
+    this.#current = item;
     item.prepend(this.#hand);
     this.#hint.textContent = item.dataset.hint;
     this.#hooks.blip('move');
@@ -173,44 +190,59 @@ export class Menu {
       this.#episode = does;
       this.open('busy');
     } else if (LEADS_TO.includes(does)) this.open(does);
-    else if (does === 'up') this.#goUp();
+    else if (does === 'up') this.goUp();
     else if (does === 'home') this.#hint.textContent = refusals[this.#refused++ % refusals.length];
     else if (['back', 'next', 'again', 'carry'].includes(does)) this.#hooks[does](byMouse);
     else this.#hooks.begin(does, byMouse, this.#episode);
   }
   #episode = EPISODES[0];
 
-  #goUp() {
+  /** A page back, or back to the desk. False if this is as far back as it goes. */
+  goUp() {
     if (this.#page === 'busy') this.open('episodes', { on: this.#episode });
     else if (this.#page !== this.#under) {
       const from = this.#page === 'episodes' ? 'begin' : this.#page;
       this.open(this.#under, { on: from });
     } else if (this.isGoing) this.#hooks.back(false);
+    else return false;
+    return true;
   }
 
-  #hear(event) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+  /** A key that was pressed somewhere else, such as a button of a controller. Says if it was for the menu. */
+  hear(event) {
+    if (this.#walk(event)) return true;
+    if (event.key !== ' ' && event.key !== 'Enter') return false;
+    this.#current?.click();
+    return true;
+  }
+
+  #walk(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
     const items = this.#items();
-    const at = items.indexOf(document.activeElement);
+    const button = this.#current;
+    const at = items.indexOf(button);
     const step = { ArrowDown: 1, ArrowUp: -1, KeyS: 1, KeyW: -1 }[event.code];
-    const button = items[at];
     if (step) items[(at + step + items.length) % items.length].focus();
     else if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
-      if (button?.getAttribute('role') !== 'switch') return;
+      if (button?.getAttribute('role') !== 'switch') return false;
       const wants = event.code === 'ArrowRight';
       if ((button.getAttribute('aria-checked') === 'true') !== wants) button.click();
-    } else if (event.code === 'Escape' || event.code === 'Backspace') {
-      if (!event.repeat) this.#goUp();
-    } else return;
-    event.preventDefault();
-    event.stopPropagation();
+    } else if (event.code === 'Backspace') {
+      if (!event.repeat) this.goUp();
+    } else return false;
+    return true;
   }
 }
 
-function listOfKeys() {
+function listOfKeys(buttons) {
   const list = make('dl', { className: 'keys' });
   const isThumbs = matchMedia('(pointer: coarse)').matches;
-  for (const [key, does] of how[isThumbs ? 'thumbs' : 'keys'])
+  const keys = !isThumbs
+    ? how.keys
+    : buttons
+      ? how.glass.filter(([, , needs]) => !needs || buttons[needs])
+      : how.thumbs;
+  for (const [key, does] of keys)
     list.append(make('dt', { textContent: key }), make('dd', { textContent: does }));
   return list;
 }

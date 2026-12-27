@@ -29,6 +29,8 @@ const COLORS = {
 /** Whatever is on the screen has been dealt with, so it's shredded, and the next thing is behind it. */
 export class Shredder {
   #view;
+  #root;
+  #seen;
   #sheet = document.createElement('canvas');
   #photo = null;
   #window = null;
@@ -38,8 +40,11 @@ export class Shredder {
   #at = 0;
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(view) {
+  /** It covers `view`, and goes into `root`. `seen` returns the elements that can be seen there. */
+  constructor(view, root, seen) {
     this.#view = view;
+    this.#root = root;
+    this.#seen = seen;
     this.#sheet.id = 'shred';
     this.#sheet.setAttribute('aria-hidden', 'true');
   }
@@ -61,7 +66,7 @@ export class Shredder {
       change();
       return;
     }
-    this.#photo = photograph(this.#view, Math.min(2, devicePixelRatio));
+    this.#photo = photograph(this.#view, this.#seen(), Math.min(2, devicePixelRatio));
     this.#sheet.width = this.#photo.width;
     this.#sheet.height = this.#photo.height;
     const tall = (SQUARES * this.#photo.height) / this.#photo.width;
@@ -70,7 +75,7 @@ export class Shredder {
     this.#feed = new Feed();
     this.#sign = signs[this.#used++ % signs.length];
     this.#draw();
-    this.#view.append(this.#sheet);
+    this.#root.append(this.#sheet);
     change();
     void this.#begin(this.#feed, cue);
   }
