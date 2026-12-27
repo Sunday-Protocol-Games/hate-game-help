@@ -150,8 +150,9 @@ test('every letter on the glass is one that we can draw', () => {
 test('the page has nothing to say that its font has no letter for', () => {
   const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   const spare = '’‘“”—–'; // tools/font.py uses another letter for each
-  const page = read('index.html')
-    .replace(/<[^>]*>/g, '')
+  const page = [...read('index.html').matchAll(/>([^<]+)/g)]
+    .map(([, text]) => text)
+    .join('')
     .replaceAll('&amp;', '&');
   const everything = [...Object.values(words), pages, how, refusals, endings, sticker, startOver];
   for (const letter of new Set((JSON.stringify(everything) + page).toUpperCase()))
