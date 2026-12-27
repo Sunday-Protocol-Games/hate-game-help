@@ -97,12 +97,12 @@
       Key  Tool                Harm   Good for
       ---  ------------------  -----  ---------------------------------------
        1   Clipboard               4  Whoever is staggering, or frozen
-       2   Badge printer           1  Eleven a second. Enough of them blind him
+       2   Badge printer           1  Nearly nine a second. Ten blind him
        3   Shredder               15  Anybody within arm's reach
        4   Queue rope              -  Pulling small ones in, and you to posts
        5   Pneumatic tube         18  Rooms
        6   Extinguisher            -  Freezing people. Then use the stamp
-       7   Floor buffer            2  Ten a second, at your feet
+       7   Floor buffer            2  Nearly nine a second, at your feet
        8   Terms and Conditions   60  A whole corridor. Once
        9   The whole Tax Code      -  Everybody on the floor. Once
        0   Mop                     -  The floor

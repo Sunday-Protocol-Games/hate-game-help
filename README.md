@@ -42,6 +42,18 @@ It's one of the games of the tabletop roleplaying game
 They're drawn by code, like everything else in the game. The [walkthrough](docs/walkthrough.txt) says what to do about each of
 them. It has a map of every floor, too, and gives everything away.
 
+## The manual
+
+<p align="center">
+  <img src="art/manual-war.jpg" alt="Two pages of the manual, The Book of the Desk: demons hold the burning gate of Hell with an overturned buffet table, and the whole host of Heaven comes down out of the mountains toward them in ranks" width="940">
+  <img src="art/manual-pages.jpg" alt="Three more pages: a seamstress on a kitchen chair mends an enormous banner while an archangel watches; the clipboard and the rubber stamp; and two of the visitors, the welder and the foreman" width="940">
+</p>
+
+There's a [manual](manual/help-manual.pdf), as there used to be one in the box: sixty pages, with the whole story in it, what
+every tool does, and a map across the middle. There's a [booklet](manual/help-manual-booklet.pdf) too, to print, fold and staple. When a game could hold
+only a few words, the rest of its world was printed on paper, and you read it in the back of the car on the way home. Two parts of
+this one are sealed until you've played that far.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or later. There is nothing to install.
@@ -85,6 +97,7 @@ and not only what. If you've ever wondered how a computer in 1993 drew a buildin
 | `src/menu/`    | The menu, which is made of buttons, and its letters                            |
 | `src/sound/`   | A sound card for the effects, and a metal band that records itself on the spot |
 | `content/`     | The floors, the writing, the figures and the music                             |
+| `manual/`      | The printed manual, to read or to fold                                         |
 | `test/`        | Bots play it: one sees, one only has the log, and one is clumsy                |
 
 ## Make your own
