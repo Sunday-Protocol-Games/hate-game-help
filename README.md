@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="art/banner.jpg" alt="A rendering made to look like a photograph: the box of H.E.L.P., a Humans &amp; Tax Evasion adventure, stands on a wooden desk beside an old monitor that is showing the game's menu. On its cover, under a title whose rusty metal letters are partly filing cabinets, a giant in cracked green armor and a torn safety vest stands on a heap of office furniture, firing an enormous gun. His halo is on fire. Hundreds of screaming demons in shirts and ties climb at him with clipboards, and one of them has just pinned a name badge on him. It says GAIL." width="960">
+  <img src="art/banner.jpg" alt="A rendering made to look like a photograph: the box of H.E.L.P., a Humans &amp; Tax Evasion adventure, stands on a wooden desk beside an old monitor that is showing the game's menu. On its cover, under the words Hell's Entrance and Lobby Personnel and a title whose rusty metal letters are partly filing cabinets, a giant in cracked green armor and a torn safety vest stands on a heap of office furniture, firing an enormous gun. His halo is on fire. Hundreds of screaming demons in shirts and ties climb at him with clipboards, and one of them has just pinned a name badge on him. It says GAIL." width="960">
   <br><sub>There is no box. The game is real, and it is free.</sub>
 </p>
 
